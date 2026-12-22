@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课 · GStack 是什么：一套流程，不是一堆工具</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 1 课 · 约 15 分钟</span>
+  <h1>GStack 是什么：一套流程，不是一堆工具</h1>
+  <p class="lede">本课建立整个课程的概念地基。学完你应当能回答课程的核心问题：<strong>为什么"更强的模型"不等于"可信任的产出"？</strong>以及 gstack 用什么答案组织起了它的"虚拟工程团队"。</p>
+
+  <h2>一、先认识它：Garry Tan 的开源软件工厂</h2>
+  <p><strong>gstack</strong> 是 Y Combinator 总裁兼 CEO <a href="https://x.com/garrytan">Garry Tan</a> 开源的一套 AI 编码工作流：MIT 协议、全 Markdown、以 slash command 运行在 Claude Code（以及 Codex CLI、OpenCode、Cursor 等宿主）里。它的自我定位一句话：</p>
+  <blockquote>"Ship agent-written code you can trust"——让<strong> agent 写的代码变得可信任</strong>：能抓住阻断级 bug 的 review、能拦截破坏性命令的 guard、以及一个<strong>自带证据</strong>的 PR。<a class="cite" href="https://github.com/garrytan/gstack">[README · 查阅于 2026-12-02]</a></blockquote>
+  <p>它对外公开的数字（每个都附了作者自己写的 caveats，这点本身就很 gstack）：</p>
+  <table>
+    <tr><th>度量项</th><th>结果</th><th>作者自注的局限</th></tr>
+    <tr><td><code>/review</code> 查出阻断级 bug</td><td>42 个已知 bug × 各 2 次评审：完整流程 26.2% 命中，裸 Opus 5.5 仅 3.6%（<strong>+22.6 分</strong>）</td><td>测试 bug 多来自 gstack 系评审；会话成本 <strong>8.9 倍</strong></td></tr>
+    <tr><td>破坏性命令 guard</td><td>回放 254,322 条 agent 命令，拦截 930/948（<strong>98.1%</strong>），误拦仅 0.39%</td><td>探索性回放；98% 破坏命令来自容器测试</td></tr>
+    <tr><td>并行编队产能</td><td>Captain 编队接管 14 天合并 <strong>197 个 PR</strong>（此前 14 天 65 个，3.0 倍）；issue 中位修复 2.4 天</td><td>两个窗口都有 agent 在写 PR——衡量的是<strong>流程变更</strong>；PR 中位体积从 1292 行降到 422 行</td></tr>
+  </table>
+  <p class="cite">表源：<a href="https://github.com/garrytan/gstack#measured">README · Measured</a>，评测细节在独立的 <a href="https://github.com/garrytan/gstack-evals">gstack-evals</a> 仓库。</p>
+
+  <div class="callout">
+    <p><strong>诚实的阴性结果（第 4 课的伏笔）：</strong>在 100 个日常 GitHub bug 上，装了 gstack 的 Opus 5.5 修复 58 个，裸模型修复 61/99——<strong>gstack 没有提升修复率</strong>。它的价值在"流程、评审、发布步骤与安全护栏"，不在"让模型变聪明"。<a class="cite" href="https://github.com/garrytan/gstack">[README · What it doesn't do]</a></p>
+  </div>
+
+  <h2>二、核心命题：信任是流程的产物</h2>
+  <p>这是整门课程最重要的一段推理，请慢慢读：</p>
+  <ol>
+    <li><strong>问题</strong>：agent 写的代码经常"看起来能用"，但藏着只有上生产才会炸的 bug（竞态、N+1 查询、被打穿的安全边界），而且你不知道它到底测过什么、改过哪些不该改的文件。</li>
+    <li><strong>天真解法</strong>：换更强的模型。gstack 用上面的阴性结果告诉你：模型更聪明<strong>不会</strong>自动多修 bug。</li>
+    <li><strong>gstack 的解法</strong>：把一个优秀工程团队的<strong>流程</strong>编码成可执行的提示词步骤——每个角色只管一件事，每一步产出下一步要读的文件，每个 PR 附带自己的证据。</li>
+    <li><strong>结论</strong>：可信任 = 角色分工 × 环环相扣 × 证据留痕。这三样全部是<strong>组织设计</strong>，不是模型能力。</li>
+  </ol>
+
+  <h2>三、"虚拟工程团队"：角色即技能</h2>
+  <p>gstack 把每个工程角色写成一个 Markdown 技能。你在 README 里看到的是一张排班表：</p>
+  <table>
+    <tr><th>角色</th><th>技能</th><th>只做的一件事</th></tr>
+    <tr><td>合作伙伴</td><td><code>/office-hours</code></td><td>质疑你的方案表述（"你说的不是简报应用，是私人幕僚"），写出让后续技能阅读的设计文档</td></tr>
+    <tr><td>CEO</td><td><code>/plan-ceo-review</code></td><td>重新思考问题本身，在请求里找到更好的产品</td></tr>
+    <tr><td>工程经理</td><td><code>/plan-eng-review</code></td><td>写代码之前锁定架构、数据流、边界情况与测试计划</td></tr>
+    <tr><td>设计师</td><td><code>/design-review</code></td><td>逐维度 0–10 打分，抓住"AI 味"设计</td></tr>
+    <tr><td>评审员</td><td><code>/review</code></td><td>只读 diff，抓"能过 CI 但会炸生产"的 bug；明显的自己修，拿不准的来问你</td></tr>
+    <tr><td>QA 主管</td><td><code>/qa</code></td><td>打开<strong>真实浏览器</strong>复现 bug、修因、补回归测试、再验证</td></tr>
+    <tr><td>发布工程师</td><td><code>/gstack-ship</code></td><td>跑测试、评审、文档检查，开一个<strong>写明检查了什么</strong>的 PR</td></tr>
+  </table>
+  <p>注意两张表的共同点：每个角色有<strong>唯一职责、明确产出物、明确的下一站</strong>。这就是后面多 Agent 编队的雏形——第 5 课会看到同一思想在" owner / controller / lane "层面的放大。</p>
+
+  <h2>四、三大支柱（贯穿全课程）</h2>
+  <table>
+    <tr><th>支柱</th><th>一句话原则</th><th>机制举例</th><th>哪课展开</th></tr>
+    <tr><td><strong>证据文化</strong></td><td>"一个绿色 CI 页面不等于可合并"</td><td><code>/gstack-ship</code> 的 PR 自带检查记录；READY 块必须携带完整 head SHA、<code>SHIP_RECEIPT</code>、以及 <code>Unverified:</code> 行（列出每一条<strong>自己没验证过的声明</strong>）</td><td>第 3、6 课</td></tr>
+    <tr><td><strong>度量文化</strong></td><td>"和裸模型公开对打，输的删掉"</td><td>gstack-evals 公开全部胜负面；<code>/cso</code>（安全审计）与 <code>/investigate</code>（根因排查）因"普通提示词打得更好或更便宜"被<strong>公开删除</strong></td><td>第 4 课</td></tr>
+    <tr><td><strong>安全护栏</strong></td><td>"默认不信任任何一条命令"</td><td>破坏性命令 guard（98.1% 拦截）；<code>/careful</code>、<code>/freeze</code>、<code>/guard</code> 按需加锁</td><td>第 7 课</td></tr>
+  </table>
+
+  <h2>五、为什么它和 dsh 是两类东西</h2>
+  <p>你在本工作区学过 DeepSeek Harness。两者都在解决"让 agent 干活"，但接缝完全不同：</p>
+  <table>
+    <tr><th></th><th>dsh（Cordis 架构）</th><th>gstack</th></tr>
+    <tr><td>本质</td><td><strong>可编程 harness</strong>：TypeScript 代码，一切能力皆插件</td><td><strong>提示词流程</strong>：Markdown 技能 + slash command，跑在现有 harness 里</td></tr>
+    <tr><td>扩展点</td><td>写插件、注册服务（<code>ctx</code> 键）</td><td>写 Markdown、约定产出物格式</td></tr>
+    <tr><td>强制力</td><td>代码级：注册即生效、可逆回退</td><td>流程级：靠 hook 与契约（如 READY 校验失败就退回）</td></tr>
+    <tr><td>可迁移性</td><td>绑定具体运行时</td><td><strong>原则几乎全部可迁移</strong>到任何多 Agent 设计上</td></tr>
+  </table>
+  <p>这正是你这次学习目标的押韵之处：dsh 教你"身体怎么造"，gstack 教你"团队怎么带"。最终你要建的自己的多 Agent 团队，需要两者都懂。</p>
+
+  <h2>六、一分钟复述</h2>
+  <p>先把这三句说给自己听：</p>
+  <ol class="takeaways">
+    <li>gstack 的核心命题：可信任 = 角色分工 × 环环相扣 × 证据留痕，全是组织设计，不是模型能力。</li>
+    <li>每个角色即一个 Markdown 技能：唯一职责、明确产出物、明确下一站；每一步读上一步写的文件。</li>
+    <li>三大支柱：证据（PR 自带检查记录）、度量（公开评测、删掉输家）、护栏（默认拦截破坏性命令）。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/garrytan/gstack/blob/main/docs/why-gstack.md">Why gstack（设计动机全文）</a>（约 20 分钟）。重点读两处：Karpathy 四种失败模式如何各对应一个流程步骤；以及"诚实阴性结果"那一节。读不懂的地方直接在对话里问我。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：任何术语不懂、想深挖某个技能的源码级细节、或想提前聊"我的团队该怎么套用"，直接说，不用攒着。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 2 课 · 七步冲刺循环</strong>：Think → Plan → Build → Review → Test → Ship → Reflect 逐步拆解——每步的入口产出物、角色、以及"每一步读上一步写的文件"如何让整个系统自洽。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 1 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: 'gstack 对"我的 agent 老写出不可信的代码"这个问题的核心解法是：',
+    options: ['换更强的模型', '把工程团队流程编码成角色化技能步骤', '生成更多测试用例覆盖一切', '限制 agent 只能写小文件'],
+    answer: 1,
+    explain: '阴性结果证明换模型不涨修复率（100 个 bug：装 gstack 修 58，裸模型修 61/99）。gstack 的答案是组织设计：角色分工 × 环环相扣 × 证据留痕。<a href="https://github.com/garrytan/gstack">README · What it doesn\'t do</a>'
+  },
+  {
+    q: 'README 里那组"14 天合并 197 个 PR（3.0 倍）"的数字，作者自注的关键 caveat 是：',
+    options: ['PR 都是机器人写的', '两个窗口都有 agent 在写 PR，衡量的是流程变更而非"有无 agent"', '数字只统计 docs PR', '197 是 fork 数不是合并数'],
+    answer: 1,
+    explain: '前后两个 14 天窗口里 agent 都在写 PR，所以这是"流程变更"的对比，不是"agent vs 无 agent"。且 PR 中位体积从 1292 行降到 422 行——是 3 倍的 PR 数，不是 3 倍的代码。<a href="https://github.com/garrytan/gstack#measured">README · Measured</a>'
+  },
+  {
+    q: '<code>/cso</code>（安全审计技能）被删除，原因是：',
+    options: ['安全技能太危险', '用户从不使用它', '公开评测中一条普通提示"audit this repo for security problems"命中的真实安全公告更多', '它依赖的模型已下架'],
+    answer: 2,
+    explain: '在真实已发布的安全公告上，裸提示三轮命中的都比 /cso 多（如 Opus 5.5：裸 12/51 vs /cso 8/51）。gstack 的原则：与" plainly asking"公开对打，输的技能删掉。<a href="https://github.com/garrytan/gstack/blob/main/docs/cut-skills.md">docs/cut-skills.md</a>'
+  },
+  {
+    q: 'gstack 的"证据文化"最准确的表述是：',
+    options: ['所有代码必须人工复核后才能提交', 'PR 必须自带"检查了什么、结果如何"的记录，没验证的声明要写 Unverified 行', '每个 PR 必须附截图', '测试覆盖率必须 100%'],
+    answer: 1,
+    explain: '两个关键机制：/gstack-ship 打开的 PR body 写明跑过的测试与评审结果；READY 契约要求 <code>Unverified:</code> 行列出每一条自己没验证的声明——没写就退回。"绿色 CI 页面不等于可合并"。细节在第 3、6 课展开。'
+  },
+  {
+    q: '和 DeepSeek Harness 相比，gstack 最准确的定位差异是：',
+    options: ['gstack 是代码框架，dsh 是提示词集', '两者都是可编程 harness，只是语言不同', 'dsh 是可编程 harness（扩展靠写插件），gstack 是提示词流程（扩展靠写 Markdown、约定产出物）', 'gstack 只能在 Claude Code 里用且不可迁移'],
+    answer: 2,
+    explain: 'dsh 一切能力皆 TypeScript 插件，注册即可逆生效；gstack 全是 Markdown 技能跑在现有 harness 上，靠契约与 hook 强制流程。所以 gstack 的<strong>原则</strong>几乎全部可迁移——这正是本课程的目标。<a href="https://github.com/garrytan/gstack/blob/main/docs/why-gstack.md">Why gstack</a>'
+  }
+]);
+</script>
+</body>
+</html>

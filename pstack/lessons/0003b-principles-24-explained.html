@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>专题课 A · 24 条原则逐条精讲：含义、来源与用法</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 专题课 A（第 3 课加餐）· 约 30 分钟</span>
+  <h1>24 条原则逐条精讲：它们到底在说什么，从哪来</h1>
+  <p class="lede">第 3 课里你看到 <code>/poteto-mode</code> 内联了一份 24 条原则的索引。这一课把它们全部拆开：<strong>名字是什么意思、具体该怎么做、容易误解在哪、一个例子、以及出处</strong>。重点照顾你点名的两个词——<strong>Foundational Thinking（根基思维）</strong> 与 <strong>Redesign from First Principles（从第一性原理重新设计）</strong>。</p>
+
+  <div class="callout">
+    <p><strong>先交代"来源"的三层，后面每条都按这三层标：</strong></p>
+    <ol>
+      <li><strong>pstack 当前叶文件</strong>：<code>skills/principle-&lt;name&gt;/SKILL.md</code>（10–20 行，最权威的"现在是什么"）。</li>
+      <li><strong>前身项目 noodle 的原则笔记</strong>：土豆姐在 pstack 之前做的 agent 编排器 <a href="https://github.com/poteto/noodle">poteto/noodle</a> 里有一份 <code>brain/principles/</code>（本仓库克隆快照 2026-03-19），共 16 个文件，带更长的 Why / Pattern / Applications——是今天 24 条里 15 条的更早版本。</li>
+      <li><strong>思想脉络（一般背景）</strong>：与某条原则相似的老说法或学科概念（如亚里士多德的"第一性原理"、"parse, don't validate"）。<em>这些是帮助理解的类比，不是 pstack 文档声明过的师承</em>，一律标"一般背景"。</li>
+    </ol>
+    <p class="small"><strong>时间线怎么读：</strong>我们把 <code>backnotprop/pstack</code> 镜像的 git 历史补全后，按每次同步快照看原则文件何时出现。镜像提交是批量同步，所以日期只能说明"<strong>不晚于该快照</strong>"，不是精确写作日：初始快照 2026-05-26 已有 19 条；2026-08-19 同步（0.2.0 → 0.14.1）多出 2 条；2026-09-14（0.14.1 → 0.15.2）多出 2 条；2026-10-04（提交 e43c7ee，约 0.15.9）多出 1 条。<a class="cite" href="https://github.com/backnotprop/pstack">[backnotprop/pstack · git 历史]</a></p>
+  </div>
+
+  <h2>一、先把两个最容易懵的词讲透</h2>
+
+  <h3 id="foundational-thinking-deep">1 · Foundational Thinking（根基思维，不是泛称的"基础原则"）</h3>
+  <p>这个名字来自 <strong>foundation = 地基</strong>：盖楼先打地基，写代码先定<strong>数据形状</strong>与<strong>地基设施</strong>。它说的是"写逻辑之前先做的那些决定"，不是"基础入门"。她在 noodle 的早期版本里写得更明白（<a class="cite" href="https://github.com/poteto/noodle/blob/main/brain/principles/foundational-thinking.md">[noodle · brain/principles/foundational-thinking.md · 快照 2026-03-19]</a>）：</p>
+  <blockquote>"Structural decisions (data models, phase ordering, infrastructure) optimize for option value. Code-level decisions (helpers, abstractions, patterns) optimize for simplicity."</blockquote>
+  <p>翻成白话：<strong>结构层的决定（数据模型、阶段顺序、基础设施）要买"未来的选择权"；代码层的决定（helper、抽象、模式）要买"简单"。</strong>"过度工程"是过早做出<strong>关门</strong>的决定（一次性操作的类、假想需求的开关、以防万一的抽象层）；而选对基础数据结构是<strong>开门</strong>的——哪怕现在有个更简单的能凑合。</p>
+  <ul>
+    <li><strong>Data structures first：</strong>先定义核心类型并让它们驱动架构；把每种访问模式（读、写、遍历、查找、序列化）在候选结构上走一遍；选匹配主访问模式的那个。"A data structure change late in the project is a rewrite; early is a one-line diff."</li>
+    <li><strong>结构 DRY，代码别过早 DRY：</strong>类型与数据模型要单一事实源；但三行相似代码好过一个过早抽象。</li>
+    <li><strong>并发推论：</strong>把状态共享给多个 actor 之前先问"另一个 actor 并发改它会怎样？"答案不是"没事"就隔离——这就是后来 <em>Separate Before Serializing Shared State</em> 的种子。</li>
+    <li><strong>Scaffold first：</strong>对以后每一步都有好处的东西（CI、lint、测试设施、共享类型、项目配置）先做；减法（<em>Subtract Before You Add</em>）排在脚手架之前。</li>
+  </ul>
+  <p class="small"><strong>例：</strong>做订单页，先别写"如果已支付且未发货……"。先定 <code>Order = { status: 'pending' } | { status: 'paid'; paidAt: Date } | { status: 'shipped'; trackingId: string }</code> 这种让非法状态画不出来的类型——后面几十个 if 自动消失。这笔账就是 Foundational Thinking。<br><strong>一般背景：</strong>Rob Pike 的编程规则之一 "Data dominates. If you've chosen the right data structures and organized things well, the algorithms will almost always be self-evident."（相近说法，非 pstack 声明）。<br><strong>pstack 出处：</strong><a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-foundational-thinking/SKILL.md">principle-foundational-thinking</a>（首个镜像快照 2026-05-26 已在；由 noodle 版压缩而来）。</p>
+
+  <h3 id="redesign-deep">2 · Redesign from First Principles（从第一性原理重新设计）</h3>
+  <p><strong>"第一性原理"（first principles）</strong>字面意思是"最基本、不能再被推导出来的命题"（亚里士多德《物理学》里的 archē；现代常被理解为：回到最基本的事实重新推理，而不是照着类比或惯例修修补补）。在 pstack 里它被操作化成了<strong>一个具体问句</strong>：</p>
+  <blockquote>"if we were writing this from scratch with this new requirement, what would we build?"<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-redesign-from-first-principles/SKILL.md">[principle-redesign-from-first-principles]</a></blockquote>
+  <p>所以它<strong>不是</strong>"把整个项目推倒重写"。它管的是<strong>整合新需求的那一刻</strong>：别把新需求硬焊到旧设计上，而是假设这个需求<strong>第一天就是基础假设</strong>，今天从零设计会是什么样？然后往那个形状去改。步骤只有四步：</p>
+  <ol class="small">
+    <li>读遍受影响的文件，理解当前设计；</li>
+    <li>问："如果带着这个新需求从零写，我们会建什么？"</li>
+    <li>把变更传播到每个引用：类型、文档、示例、理由段落——让哪里都不像补丁；</li>
+    <li>整体地想，增量地交付（"thought of holistically but delivered incrementally"）。</li>
+  </ol>
+  <p class="small"><strong>例：</strong>现有设置页按"单个用户"设计，现在要加"团队共享"。硬焊 = 每个函数多塞一个 <code>teamId</code> 参数、到处 <code>if (teamId)</code>。Redesign = 先问"如果第一天就支持团队和个人两种范围，数据模型会怎么建？"——大概是把 <code>Settings</code> 的<strong>所有者</strong>建成一个类型（个人 / 团队），所有读写都过这个所有者，而不是到处多传一个参数；然后把现有调用逐个迁过去。<br><strong>noodle 版原文：</strong>"redesign as if the change had been a foundational assumption from the start... The redesign should be thought of holistically but delivered incrementally."（<a href="https://github.com/poteto/noodle/blob/main/brain/principles/redesign-from-first-principles.md">noodle 版</a>）<br><strong>pstack 出处：</strong><a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-redesign-from-first-principles/SKILL.md">principle-redesign-from-first-principles</a>（首个镜像快照 2026-05-26 已在；由 noodle 版延续）。<br><strong>一般背景：</strong>"第一性原理"的术语来自亚里士多德；工程界常借它指"从基本约束重新推导，而非类比现有方案"。</p>
+
+  <div class="callout">
+    <p><strong>这两条的关系，一句话：</strong><em>Foundational Thinking</em> 是<strong>从零起项目</strong>时先打地基（先定数据形状、脚手架、并发共享）；<em>Redesign from First Principles</em> 是<strong>已有项目加需求</strong>时，用"地基思维"回头看：如果这个需求从一开始就在，地基会怎么打？两者都服务于同一件事——<strong>保住未来的选择权</strong>（option value）。</p>
+  </div>
+
+  <h2>二、来源总图：从 noodle 的 16 条到 pstack 的 24 条</h2>
+  <p>把 noodle 的 <code>brain/principles/</code> 与今天 pstack 的 24 条对照，来源结构很清楚：</p>
+  <table>
+    <tr><th>关系</th><th>数量</th><th>是哪几条</th></tr>
+    <tr><td><strong>原样延续</strong>（文字压缩，意思保留）</td><td>14</td><td>foundational-thinking、redesign-from-first-principles、subtract-before-you-add、outcome-oriented-execution、experience-first、exhaust-the-design-space、boundary-discipline、make-operations-idempotent、migrate-callers-then-delete-legacy-apis、prove-it-works、fix-root-causes、guard-the-context-window、never-block-on-the-human、encode-lessons-in-structure</td></tr>
+    <tr><td><strong>改向升级</strong></td><td>1</td><td><code>serialize-shared-state-mutations</code>（noodle：共享就上锁/串行）→ <code>separate-before-serializing-shared-state</code>（pstack：先拆共享，只有真不变量才串行）</td></tr>
+    <tr><td><strong>被淘汰</strong></td><td>1（noodle 有、pstack 没有）</td><td><code>cost-aware-delegation</code>（按轮次/预算估算委派成本；pstack 拆进了 <code>guard-the-context-window</code> 与 playbook 的委派纪律里）</td></tr>
+    <tr><td><strong>noodle 快照里没有</strong>（4 条在 pstack 首个镜像快照 2026-05-26 已存在）</td><td>4</td><td>laziness-protocol、minimize-reader-load、build-the-lever、type-system-discipline</td></tr>
+    <tr><td><strong>pstack 时期陆续加入</strong>（镜像快照）</td><td>5</td><td>model-the-domain、sequence-verifiable-units（不晚于 2026-08-19）；attack-the-premise、test-behavior-not-implementation（不晚于 2026-09-14）；explain-the-number（不晚于 2026-10-04）</td></tr>
+  </table>
+  <p>作者自己说这些原则"大多从她今年纠正 agent 的会话里提炼"，其中 <strong>Attack the Premise 受 @VictorTaelin 启发</strong>（转引 X 2026-10-14 帖）；2026-11-16 的 PR #1249 又把 14 条原则大幅缩短。也就是说：<strong>原则不是先验真理清单，而是从真实失败里长出来、还会被删改的活文档。</strong></p>
+
+  <h2>三、Core 核心组（10 条）：决定"做多少、何时重想"</h2>
+
+  <div class="card" id="p-laziness-protocol">
+    <h4>1 · Laziness Protocol（懒惰协议）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-laziness-protocol/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>能删就别加；能小改就别大改；能一个问题只在一个地方决定，就别散落三处。</p>
+    <p><strong>名字 / 误区：</strong>"懒惰"指<b>对代码量的懒惰</b>，不是偷懒不干活。叶文件两条：<em>Consolidate decisions</em>（同一个选择只留一个事实源，后面传简单标志）；<em>Minimize the diff</em>（解决问题的最小改动；更少行数胜过"优雅"样板）。<strong>但不是"什么都省"</strong>：Feature 里遇到多种合理形状时，它<strong>不能</strong>覆盖强制 arena 比稿——原文说收益是审阅分离，不是省行数。</p>
+    <p class="small"><strong>例：</strong>你想给三处相似的 fetch 写一个万能请求类 → 先问能不能只抽一个 8 行函数，或干脆删掉重复调用。<br><strong>来源：</strong>pstack 叶文件；不见于 noodle 快照，属 pstack 早期新增 4 条之一。<strong>一般背景：</strong>XP 的 "simplest thing that could possibly work" / YAGNI、Unix 的"少即是多"传统。</p>
+  </div>
+
+  <div class="card" id="p-foundational-thinking">
+    <h4>2 · Foundational Thinking（根基思维）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-foundational-thinking/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>写逻辑前先把数据形状定对；对后面每一步都有好处的地基（CI、测试设施、共享类型）先做；共享状态前先想并发。</p>
+    <p><strong>名字 / 误区：</strong>见上文<a href="#foundational-thinking-deep">深讲</a>。不是"基础入门"，是"打地基"。它管<b>顺序</b>（先结构后逻辑、先脚手架后功能、先减后加），不管目标好不好看（那是 Experience First）。</p>
+    <p class="small"><strong>来源：</strong>noodle 版更长（含 option value、Data Structures First、Scaffold First）；pstack 压缩为一段。<strong>一般背景：</strong>Rob Pike "Data dominates"。</p>
+  </div>
+
+  <div class="card" id="p-redesign-from-first-principles">
+    <h4>3 · Redesign from First Principles（从第一性原理重新设计）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-redesign-from-first-principles/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>加新需求时，先问"如果这需求第一天就在，今天从零设计会怎样？"然后朝那个形状改，整体地想、分步交付。</p>
+    <p><strong>名字 / 误区：</strong>见上文<a href="#redesign-deep">深讲</a>。不是"全部推倒重写"，而是拒绝把新需求硬焊上去。</p>
+    <p class="small"><strong>来源：</strong>noodle <code>redesign-from-first-principles.md</code>（文字几乎一致）。<strong>一般背景：</strong>亚里士多德"第一性原理"；现代 first-principles thinking。</p>
+  </div>
+
+  <div class="card" id="p-attack-the-premise">
+    <h4>4 · Attack the Premise（攻击前提 / 质疑前提）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-attack-the-premise/SKILL.md · 不晚于 2026-09-14 快照加入</p>
+    <p><strong>人话：</strong>两个以上共享同一前提的修复都死在同一个闸门前 → 别再修了，先怀疑那个前提。把前提写成一句话，直接设计一个实验去测它。</p>
+    <ul class="small">
+      <li>写下前提："所有失败修复都假设的那一句话。</li>
+      <li>在下一个修复前测试它：找一个"若前提为假结果会不同"的观察并去做；看失败怎么分布，不只看多大。</li>
+      <li>若证据反驳前提：找所有失败共享而前提没预测到的东西；如果总是某一部分落在输的一边，改"是什么把它放在那里"，而不是加一个事后清理机制。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>三次修"导出重复行"都假设是重试逻辑，三次都失败 → 写下前提"重复来自客户端重试" → 去查服务端幂等键，发现每次请求都被当成新任务——前提错了。<br><strong>来源：</strong>pstack 时期新增；X 2026-10-14 帖（转引）说明它受 <strong>@VictorTaelin</strong> 启发；叶文件只有 167 词。</p>
+  </div>
+
+  <div class="card" id="p-subtract-before-you-add">
+    <h4>5 · Subtract Before You Add（先减后加）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-subtract-before-you-add/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>演进系统时先移除复杂度再构建，默认做减法。</p>
+    <ul class="small">
+      <li>顺序：先移除后构建；先砍到最小再抛光。</li>
+      <li>按<strong>观察到的用法</strong>设计，不为假想边界情况设计；不写规格之外的投机校验器/解析器/守卫。</li>
+      <li>也适用于提示词：删冗余指令与模板；引用没有新内容就删掉，而不是留个桩。</li>
+      <li>把简化当持续投资：离开时让设计在同一或更小的表面上略简单、更有能力。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>重构前先删掉三个死开关、两个单调用者包装和一个"以防万一"的适配器，再改结构——需要动的东西少了一半。<br><strong>来源：</strong>noodle 版同名条目（含 "Simplify prompts"）；pstack 压缩。<strong>一般背景：</strong>"Perfection is achieved when there is nothing left to take away"（圣埃克苏佩里式的减法美学）。</p>
+  </div>
+
+  <div class="card" id="p-minimize-reader-load">
+    <h4>6 · Minimize Reader Load（最小化读者负担）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-minimize-reader-load/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>读者读懂代码要花两份力气：在问题与答案之间<b>追的层数</b>，和在脑子里<b>记住的隐藏/可变状态</b>。两份都要砍。</p>
+    <ul class="small">
+      <li>合并只转发的层：单调用者的 wrapper、没有第二实现的 adapter、透传方法——内联。</li>
+      <li>缩小状态范围：返回值胜过修改，局部胜过字段，字段胜过模块态，模块态胜过全局；<strong>派生胜过同步</strong>。</li>
+      <li>不变量在边界命名一次，不要每个消费者强调一遍。</li>
+      <li>测试：新读者能在 30 秒内答出"X 从哪来？什么能改 X？"吗？不能就砍层或砍状态。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>值为 <code>fullName</code> 同时存 first/last 又在三处 setState 同步 → 删掉派生字段，只在读时拼。<br><strong>来源：</strong>pstack 早期新增 4 条之一；Refactoring playbook 把它定为重构是否值得留下的<strong>成功标准</strong>（"the diff does not lower reader load somewhere, revert it"）。<strong>一般背景：</strong>"code is read more often than it is written" 的工程俗谚与认知负荷研究。</p>
+  </div>
+
+  <div class="card" id="p-outcome-oriented-execution">
+    <h4>7 · Outcome-Oriented Execution（以终态为导向的执行）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-outcome-oriented-execution/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>计划好的重写/迁移里，为<strong>可验证的终态</strong>优化，别为了保住每个中间态平滑而造出临时兼容代码——那会变成长债。</p>
+    <ul class="small">
+      <li>终态完整性优先于过渡期稳定；中间态可以临时破坏，但必须<strong>计划内、划范围、可回退</strong>。</li>
+      <li>只在有显式阶段边界的重写/迁移用；声明哪里允许临时破坏；活跃改动区保留高信号检查；阶段完成时做完整静态+运行时验证。</li>
+      <li>反面：无人需要长期兼容，却保留旧路径只为"每步都绿"。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>把旧 store 迁到新 store：与其在每个文件维护新旧两套分支，不如分阶段：脚手架/适配层（边界）→ 批量迁移（每单元检查）→ 同波删除旧 API → 最后完整验证。<br><strong>来源：</strong>noodle 版同名条目（含 Why / Core Rule / Guardrails / Anti-Pattern）；pstack 压缩。<strong>一般背景：</strong>大规模重构里的"大爆炸 vs 渐进"之辩，它选"以终态为准的划阶段推进"。</p>
+  </div>
+
+  <div class="card" id="p-experience-first">
+    <h4>8 · Experience First（体验优先）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-experience-first/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>实现方便和用户愉悦冲突时，选愉悦。</p>
+    <ul class="small">
+      <li>每个功能、控件、选项都要被论证；少发、发好（三个打磨好的胜过十个粗糙的）。</li>
+      <li>承诺前先原型（丢弃式 HTML 里的设计决定比生产代码便宜）；细节到位：过渡、对齐、间距、反馈、错误态；收紧核心循环。</li>
+      <li><strong>用户是谁：</strong>消费成果的人——UI 是最终用户，库/内部 API 是 import 它的同事，<strong>下一个维护代码的工程师也是用户</strong>。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>搜索框加防抖之外，再加一行"最近搜索"立刻可点——比多加三个筛选器更让人觉得好用。<br><strong>来源：</strong>noodle 版更细（含 "Say no to 1,000 things"、"Ship less, ship better"）；pstack 压缩。<strong>一般背景：</strong>产品设计里的"少即是多 / 对一千件事说不"（乔布斯常被引用的说法，仅作类比）。</p>
+  </div>
+
+  <div class="card" id="p-exhaust-the-design-space">
+    <h4>9 · Exhaust the Design Space（穷尽设计空间）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-exhaust-the-design-space/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>没有先例的新交互或架构决策，先做 2–3 个能跑的竞争原型并排比较，再承诺。</p>
+    <p><strong>名字 / 误区：</strong>不是"无限调研"。noodle 版原名叫 "Exhaust the Design Space <strong>Before Committing</strong>"，且明确写了不适用场景：机械实现、有清楚目标态的 bug 修复/重构、约束只允许一种做法时。<strong>"build the wrong thing" 的代价远大于探索三个选项的代价。</strong></p>
+    <p class="small"><strong>例：</strong>新设置页的三种布局 → 同一个 HTML 里放切换器 + 截图对比（就是 Prototype playbook 做的事）。<br><strong>来源：</strong>noodle 版同名条目；pstack 叶文件压成一句 + 一句补充（也适用于体验取决于手感的产品设计）。<strong>一般背景：</strong>设计思维里的快速原型与并排比较（design sprints）。</p>
+  </div>
+
+  <div class="card" id="p-build-the-lever">
+    <h4>10 · Build the Lever（造杠杆 / 造工具）<span class="tag">Core</span></h4>
+    <p class="src">skills/principle-build-the-lever/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>工作不琐碎时，<strong>造出做这件事或证明这件事的工具</strong>（codemod、脚本、生成器、可重跑检查），而不是手工做完。"工具的产物是一个文件——diff 里没有脚本/codemod/生成器/委派技能，就说明你没应用它。"</p>
+    <ul class="small">
+      <li>门槛是"<strong>是否琐碎</strong>"，不是"是否重复"——只有几处明显编辑才跳过造工具。</li>
+      <li>先手工做第一个单元，再造工具并在那个单元上重跑证明它；让工具可以安全重跑。</li>
+      <li>确定性工具胜过扇出；真要扇出时，把配方、验证契约、围栏写成一份 delegate 只读的技能。</li>
+      <li>造最小脚本，不造框架；工作超出本会话就提交它。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>20 个包都要检查 → 写一个 <code>check-all.sh</code>（或让 agent 写并先手动跑一个包验证），而不是手工 20 遍；Hillclimb 的冻结 harness、verify 技能里的小 CLI 都是杠杆。<br><strong>来源：</strong>pstack 早期新增 4 条之一。<strong>一般背景：</strong>阿基米德"给我一个支点"的"杠杆"隐喻；作者在《How I Use Cursor》里引用 Andrew Grove《High Output Management》的 "managerial leverage"（写可复用技能与工具，让整支 agent 团队的产出放大）（转引）。</p>
+  </div>
+
+  <h2>四、Architecture 架构组（6 条）：状态、校验、兼容放哪</h2>
+
+  <div class="card" id="p-model-the-domain">
+    <h4>11 · Model the Domain（为领域建模）<span class="tag">Architecture</span></h4>
+    <p class="src">skills/principle-model-the-domain/SKILL.md · 不晚于 2026-08-19 快照加入</p>
+    <p><strong>人话：</strong>把领域规则编码进<strong>数据结构</strong>，而不是散在一堆 if/else 里。</p>
+    <ul class="small">
+      <li>工具选择：状态机替代散落布尔或阶段判断；类型模型替代松散参数；map/registry/判别联合替代跨文件分支；reducer 替代随意修改；索引/队列/规范化集合匹配访问模式。</li>
+      <li><strong>别硬来</strong>：形状清楚、局部、不太会长的无聊代码就留着；怀疑"加了间接层却不删分支或非法状态"的抽象。</li>
+      <li>跳过的征兆：一个功能给 if/else 链再加一支；或第二个必须与第一个保持同步的布尔。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>不要 <code>isLoading / isError / isSuccess / data</code> 四个可变布尔，直接用 <code>{ status: 'loading' } | { status: 'error'; message: string } | { status: 'success'; data: T }</code>。<br><strong>来源：</strong>pstack 0.14 时期新增；Feature 与 Refactoring playbook 都把它作为"先命名数据形状/找缺失结构"的必点原则。<strong>一般背景：</strong>Eric Evans 的 Domain-Driven Design（领域模型）；Yaron Minsky 的 "make illegal states unrepresentable"。</p>
+  </div>
+
+  <div class="card" id="p-boundary-discipline">
+    <h4>12 · Boundary Discipline（边界纪律）<span class="tag">Architecture</span></h4>
+    <p class="src">skills/principle-boundary-discipline/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>只在<strong>系统边界</strong>做校验、收窄类型、处理错误；边界之内信任类型，不重复校验、不冗余判空。业务逻辑住纯函数，壳要薄。</p>
+    <ul class="small">
+      <li>边界 = CLI 参数、配置文件、外部 API、网络、数据库行、环境变量。在边界把原始数据<strong>解析</strong>成领域类型；别让传输/框架类型泄漏进公共接口。</li>
+      <li>两问：这数据正在过边界吗？（不是 → 校验冗余）这能成为壳只负责调用的纯函数吗？（能 → 抽出来）</li>
+    </ul>
+    <p class="small"><strong>例：</strong>API 响应 <code>unknown</code> → 在 <code>parseUser()</code> 里用 schema 解析成 <code>User</code>；后面所有函数直接信 <code>User</code>，不再 <code>if (!user || !user.id) return</code>。<br><strong>来源：</strong>noodle 版同名（带 Go 的 <code>(T, error)</code>、TOML 解析等应用例子）；pstack 压缩。<strong>一般背景：</strong>Alexis King 的 "Parse, don't validate"（函数式编程文章）；DDD 的防腐层。</p>
+  </div>
+
+  <div class="card" id="p-type-system-discipline">
+    <h4>13 · Type System Discipline（类型系统纪律）<span class="tag">Architecture</span></h4>
+    <p class="src">skills/principle-type-system-discipline/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>让编译器替你拒绝不可能的状态、混用的原始类型、没处理的变体。</p>
+    <ul class="small">
+      <li><strong>品牌语义原始类型：</strong>两个参数底层都是 string 但意义不同（<code>UserId</code> vs <code>OrderId</code>）→ 各给品牌类型；只在创建时校验一次。</li>
+      <li><strong>外部数据在解析前是未类型化的：</strong>JSON、RPC、CLI 参数、配置、环境变量、数据库行都要过边界解析函数，返回类型化模型。</li>
+      <li><strong>类型从权威 schema 派生</strong>，不手写平行接口。</li>
+      <li>TypeScript 的具体 16 条语法（判别联合、穷尽性 <code>never</code>、<code>unknown</code> 而非 <code>any</code>、不用 <code>as</code> 等）见同名伴随技能 <a href="0007-verify-ship-and-cleanup.html">/typescript-best-practices</a>。</li>
+    </ul>
+    <p class="small"><strong>例：</strong><code>function transfer(from: AccountId, to: AccountId, amount: Cents)</code>——传反顺序或把美元当美分，编译期就报错。<br><strong>来源：</strong>pstack 早期新增 4 条之一。<strong>一般背景：</strong>"make illegal states unrepresentable"（Yaron Minsky, Effective ML）；作者 2026-10-26 推荐过 Ron Minsky 关于"如何让代码库对 agent 更友好"的演讲（转引，提到类型是最好的反馈之一）。</p>
+  </div>
+
+  <div class="card" id="p-make-operations-idempotent">
+    <h4>14 · Make Operations Idempotent（让操作幂等）<span class="tag">Architecture</span></h4>
+    <p class="src">skills/principle-make-operations-idempotent/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>每个改状态的操作，不管跑几次、上回在哪崩的，都收敛到同一个正确终态。</p>
+    <ul class="small">
+      <li>每一步从<strong>现存状态</strong>推导，不是从"上次打算做什么"推导：读当前状态、对比目标、只应用差值。</li>
+      <li>运行留下的任何东西（锁、临时文件、半写记录、已认领任务）都要能被下一次运行识别为陈旧——用"上次可能停在任何地方都成立"的证据；写临时路径再 rename 到位。</li>
+      <li>测试：跑两次会怎样？上次在每个可能点都崩过会怎样？答案取决于遗留物就加对账步骤。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>一个"部署脚本"第二次跑时直接跳过已完成步骤；一个坏了 3 分钟的锁文件要能被新进程凭 PID/时间戳判定为过期并清掉（noodle 早期版本就记录过 <code>noodle start</code> 扫描 tmux、清陈旧状态、收养活会话的例子）。<br><strong>来源：</strong>noodle 版同名（含 noodle 的具体应用与测试）；pstack 压缩。<strong>一般背景：</strong>数学里的幂等 <code>f(f(x)) = f(x)</code>；HTTP 幂等方法（GET/PUT/DELETE）；分布式系统的重试设计。</p>
+  </div>
+
+  <div class="card" id="p-migrate-callers">
+    <h4>15 · Migrate Callers Then Delete Legacy APIs（先迁调用者，再删旧 API）<span class="tag">Architecture</span></h4>
+    <p class="src">skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>决定新 API 是正确设计后，<strong>同一波</strong>迁移调用者并删旧 API，不养兼容层。</p>
+    <ul class="small">
+      <li>不因为"内部还有调用者"就让旧路径活着；盘点调用者 → 迁移 → 立刻删旧 API。</li>
+      <li>临时适配器是例外且有期限，不是默认架构。</li>
+      <li>把测试更新到新契约，删掉只保护重构前实现细节的测试。</li>
+      <li><strong>何时适用：</strong>没有外部用户依赖向后兼容；项目承受得起协同的破坏性变更；新 API 属于简化/重构计划。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>把 <code>getUser(id)</code> 换成 <code>users.get(id)</code>：同一个 PR 改完 12 个调用点并删除 <code>getUser</code>，而不是留一个永远不删的 <code>// deprecated</code> 包装。<br><strong>来源：</strong>noodle 版同名（几乎原文）；pstack 压缩为 90 词的短规则，Refactoring playbook 第 5 步直接点名它。<strong>一般背景：</strong>重构里的"同一波清理"与"不养双轨制"。</p>
+  </div>
+
+  <div class="card" id="p-separate-before-serializing">
+    <h4>16 · Separate Before Serializing Shared State（先分离，再串行化共享状态）<span class="tag">Architecture · 来源有反转</span></h4>
+    <p class="src">skills/principle-separate-before-serializing-shared-state/SKILL.md · 首个镜像快照 2026-05-26 已在（由 noodle 版改向）</p>
+    <p><strong>人话：</strong>并发 actor 可能写同一文件/分支/键/对象时，<strong>先问是否真需要同一个共享对象</strong>；默认给每个 actor 自己的文件、分支、key 或目录，只在读取处合并。</p>
+    <ul class="small">
+      <li>两个 worker 各写自己的字段进同一个 <code>state.json</code>，<strong>仍然是</strong>共享修改。</li>
+      <li>只有"同一个共享写目标"是<strong>真不变量</strong>时，才<strong>结构化地</strong>串行（锁文件、单写者、顺序阶段、compare-and-swap）。</li>
+      <li>"Instructions are not concurrency control"；"我们需要一把锁"是先要质疑的气味。</li>
+    </ul>
+    <p class="small"><strong>来源（有意思的反转）：</strong>noodle 里这条原叫 <code>serialize-shared-state-mutations</code>，主张"有共享就上锁/串行，不行再拆"，并记录了真实教训：并发 worktree 合并做双份活 → 加 <code>.merge-lock</code>；并行 manager 共享一个 API 契约各造版本 → 改成顺序阶段。到了 pstack 版本，优先级反了过来：<strong>默认先拆</strong>，只有真不变量才串行。<a href="https://github.com/poteto/noodle/blob/main/brain/principles/serialize-shared-state-mutations.md">[noodle 旧版]</a><br><strong>一般背景：</strong>并发编程里的"消除共享优先于加锁"（无共享即无竞态）。</p>
+  </div>
+
+  <h2>五、Verification 验证组（5 条）：什么才算证据</h2>
+
+  <div class="card" id="p-prove-it-works">
+    <h4>17 · Prove It Works（证明它真的能用）<span class="tag accent">Verification · 最常被点名</span></h4>
+    <p class="src">skills/principle-prove-it-works/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>对<strong>真实的东西</strong>直接验证：跑功能、读实际值、看 diff。代理指标（文件修改时间、自述、缓存输出、"能编译"）不算。</p>
+    <ul class="small">
+      <li>问："我怎么证明它真的在工作？" 能跑就跑；优先自动验证胜过人眼看。</li>
+      <li>检查失败时，<strong>先怀疑观测方法</strong>再怀疑系统。</li>
+      <li>委派工作：<strong>信产物，不信自述</strong>（看 <code>git diff</code>、看文件内容、跑行为）——"代理报告的是它打算做的，不总是实际发生的"。</li>
+      <li>能写脚本就写：可重跑对比的确定性脚本胜过看一次；输出放在人能看到的地方。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>UI 改动不靠"编译过 + 单测绿"，而是按 <code>verify-&lt;app&gt;</code> 的清单启动应用、真点一遍、录屏/截图；bug 修复要贴出失败→通过的同一复现输出。<br><strong>来源：</strong>noodle 版同名（更长，含"进程存活直接查 PID 不查 tmux 面板""信任产物不信任自述"）；pstack 压缩。<strong>一般背景：</strong>科学实证/"show me"；她整个体系的"verification is all you need"（Complete Guide Pt.1）。</p>
+  </div>
+
+  <div class="card" id="p-fix-root-causes">
+    <h4>18 · Fix Root Causes（修根因）<span class="tag">Verification</span></h4>
+    <p class="src">skills/principle-fix-root-causes/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>修故障，不是修它冒出来的地方；根因是系统<strong>第一次</strong>做了不该做的事、或没处理本该处理的状态。</p>
+    <ul class="small">
+      <li>先复现；一直问"为什么"直到答案变成代码里的一个错误决定；卡住就插桩读实际状态。</li>
+      <li>问"触发症状的状态是否合法"：合法 → 在出错处修；本不该存在 → 在那里的检查只是藏 bug，去找是什么产生了它。<strong>守卫、重试、吞异常、截断值、丢弃状态</strong>是常见藏法。</li>
+      <li>修模式不修实例：找出所有同病处。</li>
+      <li>关键事实若靠深挖才得到，提议一个便宜、常开、本可第一眼显示的信号。</li>
+    </ul>
+    <p class="small"><strong>例：</strong><code>user.profile</code> 有时是 null 导致崩溃 → 不是到处加 <code>?.</code>，而是查为什么某些用户没有 profile（注册流程漏了一步），在产生处修。<br><strong>来源：</strong>noodle 版同名（含"重启后 bug 先怀疑持久状态""Own every file you touch"等）；pstack 压缩为 188 词。<strong>一般背景：</strong>Toyota 的"5 Whys"根因分析。</p>
+  </div>
+
+  <div class="card" id="p-sequence-verifiable-units">
+    <h4>19 · Sequence Work into Verifiable Units（把工作切成可验证单元）<span class="tag">Verification</span></h4>
+    <p class="src">skills/principle-sequence-verifiable-units/SKILL.md · 不晚于 2026-08-19 快照加入</p>
+    <p><strong>人话：</strong>把工作排成小单元，每个结束在一个能检查的状态；当前没绿就不前进。</p>
+    <ul class="small">
+      <li>扫荡、迁移或一连串相似编辑：每个单元是一个括号——已知良好状态 → 一次改动 → 跑检查 → 继续；即使工具自动改也要逐单元查。</li>
+      <li><strong>交付顺序本身要能证明工作：</strong>失败测试在前修复在后；减法在重塑前；基线在处理前。每个 commit 独立落地。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>修 bug：先提交会失败的复现测试（红灯）→ 再提交修复（绿灯）；别把测试和修复揉成一个看不出先红的提交。<br><strong>来源：</strong>pstack 0.14 时期新增；是 Bug fix 第 5 步、Hillclimb 每轮循环、Refactoring 提交顺序的"官方原则"。<strong>一般背景：</strong>小批量、可逆、每步有反馈的工程与科学实验传统。</p>
+  </div>
+
+  <div class="card" id="p-test-behavior">
+    <h4>20 · Test Behavior, Not Implementation（测行为，不测实现）<span class="tag">Verification</span></h4>
+    <p class="src">skills/principle-test-behavior-not-implementation/SKILL.md · 不晚于 2026-09-14 快照加入</p>
+    <p><strong>人话：</strong>测试只能断言"代码的用户通过接口能观察到的东西"：返回值、错误、可读回的状态、对外部系统的效果。私有 helper、内部调用顺序、中间数据是<strong>实现</strong>。</p>
+    <ul class="small">
+      <li>用两个想象编辑审每个测试：<strong>弄坏行为</strong>（错值、跳过/重复效果）测试仍过 → 什么也没证明（常见病因：松断言、用被测代码算期望值、断言测试自己造的数据）；<strong>改内部</strong>但保持观察结果测试却红 → 被钉在实现上。</li>
+      <li>用具体输入走公共接口；期望值从需求推导。外部服务<strong>收到什么</strong>算行为，调内部 helper 不算。</li>
+      <li>"这永远不会发生"要配一个"发生了"的用例；断言调用者会分支的<strong>错误类型</strong>，不是错误消息。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>测"导出 CSV 含全部行"→ 断言解析回来的行数与内容；不要断言"内部调用了 <code>formatRow()</code> 三次"。<br><strong>来源：</strong>pstack 时期新增；/correct 第 3 层与 /tdd 都引用它。<strong>一般背景：</strong>xUnit Test Patterns 里的 "Fragile Tests / Behavior vs Implementation"；Kent Beck 的测试理念。</p>
+  </div>
+
+  <div class="card" id="p-explain-the-number">
+    <h4>21 · Explain the Number（解释这个数字）<span class="tag">Verification</span></h4>
+    <p class="src">skills/principle-explain-the-number/SKILL.md · 不晚于 2026-10-04 快照加入</p>
+    <p><strong>人话：</strong>相信、汇报或依据任何测出来的数字之前，先说清<strong>什么限制了它</strong>，并排除它量到别的东西的可能。</p>
+    <ul class="small">
+      <li>写决定在前：什么结果会改变决定、噪声下限是多少；跑间波动大于效应就停。</li>
+      <li>问"<strong>为什么不是两倍？</strong>"——限制因素必须来自运行中取的 profile 或计数器，读代码猜的不算。</li>
+      <li>列出数字还可能量到什么（错误、跳过/缓存的工作、没跑的代码、没调优的一边、噪声、太小无关的部件），逐一排除。</li>
+      <li>永远带着：运行次数、波动范围、限制因素。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>"p50 41ms → 33ms，每边 7 次的中位数，范围 32–35ms，限制在单核 JSON 解析"——不合格的说法是"快了 20%"却不给限制因素与波动。<br><strong>来源：</strong>pstack 0.15.9 时期新增，与 <code>/benchmark-checklist</code>（七问）同批；Benchmark-checklist 是它的操作版。<strong>一般背景：</strong>性能工程里的 benchmark 方法论（limiter、tuning、noise、end-to-end relevance）。</p>
+  </div>
+
+  <h2>六、Delegation 委派组（2 条）与 Meta 元原则（1 条）</h2>
+
+  <div class="card" id="p-guard-the-context-window">
+    <h4>22 · Guard the Context Window（守住上下文窗口）<span class="tag">Delegation</span></h4>
+    <p class="src">skills/principle-guard-the-context-window/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>上下文是有限且一刷就回不来的资源；把大块阅读（大输出、长文件、重复读、扇出规划）路由给子代理，主线程只留摘要，不放大载荷。</p>
+    <ul class="small">
+      <li>原因：上下文溢出会降低推理质量、制造压缩伪影、让进展停摆。</li>
+      <li>模式：给阶段定大小、封顶范围（每阶段文件数、回合预算、算上机制成本）；不读用不到的东西；常驻内容留在 SKILL.md，条件性内容才放 references。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>分析 20MB 的 cpuprofile：子代理把它 dump 进 sqlite 并读完，只把"热帧在前 3 个函数"的结论带回主对话。<br><strong>来源：</strong>noodle 版同名（含"大载荷隔离、别读用不上的、常用内容内联、阶段封顶"）；pstack 压缩成 69 词。<strong>一般背景：</strong>上下文工程（context engineering）与工作记忆有限性。</p>
+  </div>
+
+  <div class="card" id="p-never-block-on-the-human">
+    <h4>23 · Never Block on the Human（不阻塞在人身上）<span class="tag">Delegation</span></h4>
+    <p class="src">skills/principle-never-block-on-the-human/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>人异步监督，agent 必须保持不阻塞：可逆的事先做、展示、让人事后纠偏。</p>
+    <ul class="small">
+      <li>"Proceed, then present"：别问"要不要做 X"，做了并解释为什么。</li>
+      <li>让系统自愈：注意到问题就记下、下一轮修。</li>
+      <li><strong>不可逆动作</strong>（force-push、删生产数据、发外部消息）仍要确认；<strong>可逆动作</strong>（写代码、改笔记、拆任务）不等。</li>
+      <li>产品方向来自人，<strong>执行</strong>不该阻塞。代码便宜，等人的注意力贵。</li>
+    </ul>
+    <p class="small"><strong>例：</strong>agent 发现一份过时的配置该顺手迁掉 → 直接迁、在回复里说"我迁了旧配置，理由……"；而不是发消息等你回。<br><strong>来源：</strong>noodle 版同名（更长：Proceed then present / 自愈 / 监督是异步的 / 边界）；pstack 压缩。<strong>一般背景：</strong>"bias toward action"的管理与工程文化。</p>
+  </div>
+
+  <div class="card" id="p-encode-lessons">
+    <h4>24 · Encode Lessons in Structure（把教训编码进结构）<span class="tag accent">Meta · 元原则</span></h4>
+    <p class="src">skills/principle-encode-lessons-in-structure/SKILL.md · 首个镜像快照 2026-05-26 已在</p>
+    <p><strong>人话：</strong>当你发现自己<strong>第二次</strong>写同一句指令，把它编码成 lint、元数据标记、运行时检查或脚本，而不是更多文字。</p>
+    <ul class="small">
+      <li>如果教训需要判断、无法编码：把指令放得更显眼，并加一个失败模式的例子。</li>
+      <li><strong>推论：</strong>"If the fix is structural, only use the structural fix. The instruction is the symptom."（结构能修就只用结构修；指令是症状。）</li>
+    </ul>
+    <p class="small"><strong>例：</strong>agent 总在调用 DB 时绕过 repository 层 → 与其在 AGENTS.md 加粗提醒，不如让 repository 之外的 DB client 不可 import（架构）或加 lint 报错。这就是 <code>/correct</code> 与 <code>/no-prose</code> 的底层原则。<br><strong>来源：</strong>noodle 版同名（带反馈循环：捕获每次纠正 → 路由到正确层：一次性→brain 笔记，反复→技能/lint，系统性→原则；以及"承认但不记录/只记录不路由/修实例不泛化"三个反模式）；pstack 压缩到 83 词。<strong>一般背景：</strong>丰田/新乡重夫的 poka-yoke（防呆：让错误做不出来）与"把规则写进代码"的工程传统。</p>
+  </div>
+
+  <h2>七、容易混淆的几对原则</h2>
+  <table>
+    <tr><th>对</th><th>区别一句话</th></tr>
+    <tr><td>Foundational Thinking vs Redesign from First Principles</td><td>前者是<b>从零/每项工作</b>先打地基（数据形状、脚手架）；后者是<b>整合新需求</b>时假设它第一天就在，重想整体设计。</td></tr>
+    <tr><td>Exhaust the Design Space vs Redesign from First Principles</td><td>Exhaust 是<b>还没决定做什么</b>时做 2–3 个原型比较；Redesign 是<b>已决定要加</b>之后用第一性原理重想形状。</td></tr>
+    <tr><td>Subtract Before You Add vs Laziness Protocol</td><td>Subtract 是<b>顺序</b>（先删后建）；Laziness 是<b>尺度</b>（最小改动、一个决定一个家）。</td></tr>
+    <tr><td>Outcome-Oriented Execution vs Sequence Verifiable Units</td><td>Outcome 说<b>朝终态收敛</b>、允许计划内中间破坏；Sequence 说<b>切成小单元</b>、每单元自己先绿再下一个。</td></tr>
+    <tr><td>Fix Root Causes vs Attack the Premise</td><td>Fix Root Causes 是<b>单个 bug 的追因</b>；Attack the Premise 是<b>多个修复都失败后</b>回头质疑共同假设。</td></tr>
+    <tr><td>Prove It Works vs Test Behavior vs Explain the Number</td><td>Prove：对<b>真实产物</b>验证；Test Behavior：<b>测试该断言什么</b>；Explain the Number：<b>数字是否可信</b>（限制因素/波动）。</td></tr>
+    <tr><td>Separate Before Serializing vs Make Operations Idempotent</td><td>前者防<b>同时跑</b>的竞态（先拆共享）；后者让<b>重跑/半途崩溃</b>安全（收敛同一终态）。</td></tr>
+  </table>
+
+  <h2>八、练习：情景配原则</h2>
+  <p>看到下面的场景，你会喊哪条原则？先自己答，再展开对照。</p>
+  <div class="card"><p><strong>1.</strong> 同事给"单用户设置页"加"团队共享"时，在每个函数里多传一个 <code>teamId</code>，说"这样改动最小"。</p><details><summary>对照</summary><p><strong>Redesign from First Principles</strong>（把团队共享当成第一天就有的假设重想数据模型：设置的所有者是"个人或团队"类型）+ 可能 <strong>Foundational Thinking</strong>（先定数据形状）与 <strong>Type System Discipline</strong>（品牌类型）。"最小改动"在这里正是被误解的 Laziness。</p></details></div>
+  <div class="card"><p><strong>2.</strong> 两个并行 agent 互相覆盖同一个 <code>state.json</code>，有人提议"规定它们轮流写"。</p><details><summary>对照</summary><p><strong>Separate Before Serializing Shared State</strong>："Instructions are not concurrency control." 先拆共享（各自 worktree/文件），只有真不变量才上锁/单写者。</p></details></div>
+  <div class="card"><p><strong>3.</strong> agent 第三次换一种写法修同一个失败测试，三次都倒在同一处，它说"这次肯定行"。</p><details><summary>对照</summary><p><strong>Attack the Premise</strong>：写下三次修复共享的那句前提，设计一个若前提为假结果会不同的观察并执行。</p></details></div>
+  <div class="card"><p><strong>4.</strong> 有人汇报"迁移后首次加载快了 60%"；你问"限制因素是什么"，他说"没测，但代码看起来少了两个循环"。</p><details><summary>对照</summary><p><strong>Explain the Number</strong>：先过 <code>/benchmark-checklist</code> 七问；限制因素必须来自运行中的 profile/计数器，不是读代码猜。</p></details></div>
+  <div class="card"><p><strong>5.</strong> 模型说"这段说明我已经加进 AGENTS.md 了：注意不要直接调数据库"。</p><details><summary>对照</summary><p><strong>Encode Lessons in Structure</strong>：同一句提醒写第二次就该变成 lint/类型/测试/结构；"The instruction is the symptom."</p></details></div>
+  <div class="card"><p><strong>6.</strong> 有人为 20 个包手动跑检查，说"反正一次性"。</p><details><summary>对照</summary><p><strong>Build the Lever</strong>：不琐碎就造工具（脚本/codemod/生成器），先手工做一个单元再造工具并重跑验证；或 <code>/swarm</code> 切片并行。</p></details></div>
+
+  <h2>九、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>24 条原则不是 24 条口号，而是一套"判断词汇"：每条名字指向一条完整短规则；用名字纠偏，回复要点名它改变了哪个决定。</li>
+    <li>Foundational Thinking = 打地基（先定数据形状/脚手架/并发共享）；Redesign from First Principles = 加需求时假设它第一天就在，重想整体设计、增量交付。</li>
+    <li>来源三层：pstack 叶文件 → 前身 noodle <code>brain/principles</code>（15 条可追溯：14 延续 + 1 改向；1 条 cost-aware-delegation 退役）→ 一般思想背景。24 条从"纠正 agent 的会话"里长出来，并且还在删改。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>① 通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/08-principles.md">guide 08 · Steer with principle names</a>（约 8 分钟）；② 对照读 <a href="https://github.com/poteto/noodle/tree/main/brain/principles">noodle 的 brain/principles/</a> 里你最感兴趣的两三条（尤其 <a href="https://github.com/poteto/noodle/blob/main/brain/principles/foundational-thinking.md">foundational-thinking</a> 与 <a href="https://github.com/poteto/noodle/blob/main/brain/principles/serialize-shared-state-mutations.md">serialize-shared-state-mutations</a>，能看到规则的"前世"）；③ 想查单条原文时用 <a href="../reference/0004-principles-24.html">24 原则卡片</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>哪条原则的名字还是别扭、或者想拿你真实遇到的场景练"喊哪条名字"，直接发给我。下一次我们回主线：<strong>第 4 课 · 土豆姐的提示词心法</strong>。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 4 课 · 土豆姐的提示词心法</strong>：五要素、留白三件事、"妄想目标 + empirical"、先复述、补词汇、规则文字要过盲测——然后是改写工坊，把三条烂提示词改成好提示词。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>专题课 A / 接第 3 课 · 查阅于 2026-12-22</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "「Foundational Thinking（根基思维）」最准确的意思是：",
+    "options": [
+      "先把界面原型画得足够漂亮",
+      "先定对数据形状与脚手架",
+      "先把全部测试用例都写完",
+      "先挑好最强的模型与工具"
+    ],
+    "answer": 1,
+    "explain": "它管写逻辑之前的地基：核心类型要早定、脚手架（CI、测试设施、共享类型）先做、共享状态前先问并发；名字来自 foundation（地基），不是泛称的\"基础入门\"。"
+  },
+  {
+    "q": "「Redesign from First Principles」要求你在整合新需求时：",
+    "options": [
+      "假设它第一天就有，重想整体",
+      "只在旧设计上添加最薄的兼容层",
+      "把整个项目全部推倒重新写",
+      "先上线然后再慢慢补设计文档"
+    ],
+    "answer": 0,
+    "explain": "它管\"整合新需求的那一刻\"：假设这个需求从一开始就是基础假设，今天从零设计会是什么样？整体地想、增量地交付；不是推倒重写，也不是硬焊。"
+  },
+  {
+    "q": "两个并行代理都要写同一个分支时，按 pstack 的原则应先做什么？",
+    "options": [
+      "加一把锁让两个代理排队来写",
+      "写一条规则提醒它们不要冲突",
+      "给每个代理各自独立工作目录",
+      "只允许一个代理去干全部的活"
+    ],
+    "answer": 2,
+    "explain": "Separate Before Serializing Shared State：默认先拆共享（各自 worktree/文件/键）；只有共享写目标是真不变量时才结构化串行。\"Instructions are not concurrency control.\" 注意 noodle 旧版恰好相反（先 serialize），pstack 把它改向为\"先分离\"。"
+  },
+  {
+    "q": "关于 24 条原则的来源，下面哪种说法最准确？",
+    "options": [
+      "它们全都是十月新写的原则",
+      "多数源自前身项目的原则笔记",
+      "它们全部照搬自某本经典教材",
+      "它们都是模型自己发明的原则"
+    ],
+    "answer": 1,
+    "explain": "noodle 的 brain/principles（2026-03 快照）有 16 个文件：14 条原样延续、1 条改向（serialize → separate）、1 条退役（cost-aware-delegation）；另外 9 条是 pstack 时期新增。作者说它们多提炼自纠正 agent 的会话，且仍在删改。"
+  },
+  {
+    "q": "关于「Explain the Number」，下面哪一项才是它要求的\"限制因素\"？",
+    "options": [
+      "读代码之后猜测出来的可能瓶颈",
+      "运行时采样或计数器指出的限制",
+      "同事凭多年经验给出的个人判断",
+      "模型对所修改模块的置信程度"
+    ],
+    "answer": 1,
+    "explain": "\"A guess from reading the code is not a limiter.\" 限制因素必须来自运行中取的 profile 或计数器；并且永远带着运行次数、波动范围与限制因素一起报告。"
+  },
+  {
+    "q": "「Separate Before Serializing Shared State」与「Make Operations Idempotent」的分工是：",
+    "options": [
+      "前者防同时跑，后者防重跑和半途崩",
+      "前者只用于 UI，后者只用于数据库",
+      "两者是同一原则的不同翻译版本",
+      "前者只在测试用，后者只在生产用"
+    ],
+    "answer": 0,
+    "explain": "前者处理并发写同一对象的竞态（先拆共享）；后者让重跑、重试、半途崩溃都收敛到同一正确终态（从现存状态推导、识别陈旧遗留物、加对账步骤）。"
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24 条原则卡片 · 用名字纠偏</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 参考文档 · 0004 · 配套第 8 课 · 打印友好</span>
+  <h1>24 条原则：可以喊出名字的判断规则</h1>
+  <p class="lede">pstack 最耐久的部分。每条原则是一个 10–20 行的 <code>principle-*</code> 技能；<code>poteto-mode</code> 在任务开始时读它们的索引，适用时再读叶文件，并在回复里点名"哪条原则改变了哪个决定"。你不调用它们——<strong>你用它们的名字纠偏</strong>。来源：<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/08-principles.md">guide 08 · Steer with principle names</a> 与各叶文件（v0.15.51，2026-12-18）。</p>
+
+  <div class="callout">
+    <p><strong>📖 想逐条读懂每条原则的名字、具体做法、例子与来源？</strong>看专题课 A：<a href="../lessons/0003b-principles-24-explained.html"><strong>24 条原则逐条精讲：含义、来源与用法</strong></a>（含 noodle 前身对照与中文规范译名）。本页是打印用速查卡。</p>
+  </div>
+
+  <div class="callout">
+    <p><strong>怎么用（官方规则）：</strong>① 只引用<strong>本次会话读过叶文件</strong>的原则；② 回复必须说"原则 + 它改变的具体选择"——只报原则名说不出决定，就是嘴上套话；③ 一句话纠偏 ="原则名 + 要看到的结果"，如 <code>apply prove it works. run the real import flow and show me the written records.</code>；④ 不必背，先扫一遍，等看到 agent 犯了"某个名字本可拦住"的错再回来查。</p>
+  </div>
+
+  <h2>一、Core · 决定"做多少、何时重想"（10 条）</h2>
+
+  <div class="card" id="laziness-protocol">
+    <h4>1 · Laziness Protocol <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-laziness-protocol/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-laziness-protocol/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>倾向删除与"能解决问题的最小改动"。叶文件两条：<em>Consolidate decisions</em>（同一个选择别在多处重复，放到一个事实源后面，传一个简单标志）；<em>Minimize the diff</em>（最小改动；更少行数胜过"优雅"的样板）。<strong>何时触发：</strong>重构、评估 diff 大小、想加抽象/层/信号透传。<strong>纠偏句：</strong><code>laziness protocol. delete before you add.</code></p>
+    <p class="small"><strong>注意边界：</strong>Feature 里遇到"多种合理形状"时，Laziness Protocol <strong>不能</strong>覆盖强制 arena 比稿——收益是审阅分离，不是省行数。</p>
+  </div>
+
+  <div class="card" id="foundational-thinking">
+    <h4>2 · Foundational Thinking <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-foundational-thinking/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-foundational-thinking/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>写逻辑前先把数据形状搞对：早定核心类型、追踪每种访问模式、选匹配主路径的结构；DRY 结构而不是每行代码。共享状态前先问"另一个 actor 并发改它会怎样"，答案不是"没事"就隔离。脚手架先行（CI、测试、共享类型），在删死代码之后；提交小而单一目的。<strong>何时触发：</strong>写逻辑之前：核心类型与数据结构、脚手架与功能的先后、并发 actor 共享什么。</p>
+  </div>
+
+  <div class="card" id="redesign-from-first-principles">
+    <h4>3 · Redesign from First Principles <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-redesign-from-first-principles/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-redesign-from-first-principles/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>整合新需求时不要把它硬焊到旧设计上；假设这个需求从第一天就是基础假设，重新设计会是什么样？读所有受影响的文件，问"从零写会怎么建"，把变更传播到每个引用（类型、文档、示例、理由），先想完整再增量交付。<strong>何时触发：</strong>把新需求整合进现有设计时。</p>
+  </div>
+
+  <div class="card" id="attack-the-premise">
+    <h4>4 · Attack the Premise <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-attack-the-premise/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-attack-the-premise/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>两个或更多共享同一前提的修复都倒在同一个闸门前时，怀疑前提而不是修复。把前提写下来（所有失败修复共同假设的那一句话），在下一个修复前<strong>直接测试它</strong>：找一个"若前提为假结果会不同"的观察并去做；看失败如何分布而不只看大小；如果证据反驳前提，找所有失败共享而前提没预测到的东西——如果总是某一部分落在输的一边，改"是什么把它放到那里"，而不是加一个"事后清理"的机制。<strong>何时触发：</strong>两次以上同前提的修复失败于同一闸门。</p>
+  </div>
+
+  <div class="card" id="subtract-before-you-add">
+    <h4>5 · Subtract Before You Add <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-subtract-before-you-add/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-subtract-before-you-add/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>演进系统时先移除复杂度再构建，默认做减法。把简化当持续投资：走的时候让设计在同一或更小表面上略简单且更有能力。顺序：先移除后构建；先砍到最小再抛光；按观察到的用法设计，不为假想边界情况设计；不要规格之外的投机校验器/解析器/守卫；简化提示词（去冗余指令与模板）；引用没有新内容就删而不是留桩。<strong>纠偏句：</strong><code>use subtract before you add. delete the obsolete adapters first, then design what's left.</code></p>
+  </div>
+
+  <div class="card" id="minimize-reader-load">
+    <h4>6 · Minimize Reader Load <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-minimize-reader-load/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-minimize-reader-load/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>读者负荷有两个独立轴：问题到答案之间要追的<strong>层数</strong>，以及要在脑中持有的<strong>隐藏/可变状态</strong>。合并只转发的层（单调用者包装、无第二实现的适配器、透传方法）——内联；缩小状态范围（返回胜过修改，局部胜过字段，字段胜过模块态，模块态胜过全局，派生胜过同步）；不变量在边界命名一次而不是每个消费者重复。测试：新读者能在 30 秒内答出"X 从哪来？什么能改 X？"吗？不能就砍层或砍状态。<strong>何时触发：</strong>评审或塑造难追踪的代码；重构的成功标准。</p>
+  </div>
+
+  <div class="card" id="outcome-oriented-execution">
+    <h4>7 · Outcome-Oriented Execution <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-outcome-oriented-execution/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-outcome-oriented-execution/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>为可验证的最终状态优化，而不是保住每个中间态平滑：保持每一步都稳定常会产生临时兼容代码变成长期债。在明确验证边界上收敛到目标架构并证明正确性。护栏：只用于有显式阶段边界的计划重写/迁移；声明哪里允许临时破坏；迁移中对活跃改动区保留高信号检查；计划完成时要求完整静态与运行时验证。<strong>何时触发：</strong>计划好的重写与迁移，且有明确阶段边界。</p>
+  </div>
+
+  <div class="card" id="experience-first">
+    <h4>8 · Experience First <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-experience-first/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-experience-first/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>实现方便与用户愉悦冲突时选愉悦：每个功能、控件、选项都要被论证；少发功能、发得更好（三个打磨好的胜过十个粗糙的）；承诺前先原型；细节到位（过渡、对齐、间距、反馈、错误态）；收紧核心循环。用户 = 消费成果的人：UI 是最终用户，库/内部 API 是 import 它的同事，下一个维护代码的工程师也是用户。<strong>何时触发：</strong>产品、UX、功能范围取舍。</p>
+  </div>
+
+  <div class="card" id="exhaust-the-design-space">
+    <h4>9 · Exhaust the Design Space <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-exhaust-the-design-space/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-exhaust-the-design-space/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>没有先例的新交互或架构决策，做 2–3 个竞争原型并排比较再承诺；也适用于"体验取决于手感而非逻辑"的产品设计决策。叶文件只有一句话——因为它的操作细节在 <a href="0002-playbook-handbook.html#prototype">Prototype playbook</a> 与 <a href="0003-prompt-atlas-skills.html#arena">arena</a> 里。<strong>何时触发：</strong>新交互或架构决策、无先例。</p>
+  </div>
+
+  <div class="card" id="build-the-lever">
+    <h4>10 · Build the Lever <span class="tag">核心</span></h4>
+    <p class="src">skills/principle-build-the-lever/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-build-the-lever/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>工作不琐碎时，造出做这件事的工具（codemod、脚本、生成器、可重跑检查）而不是手工做；门槛是"是否琐碎"而不是"是否重复"，只有几处明显编辑才跳过工具。先手工做第一个单元，再造工具并在那个单元上重跑证明它；让它可以安全重跑。确定性工具胜过扇出；扇出时把配方、验证契约与围栏写成一份 delegate 只读不可改的技能。应用它的标志是 diff 里有一个文件：脚本、codemod、生成器或委派技能；工作超出本会话就提交它。造最小脚本，不造框架。<strong>何时触发：</strong>任何非琐碎工作：编辑、迁移、分析、检查。</p>
+  </div>
+
+  <h2>二、Architecture · 状态、验证与兼容放在哪（6 条）</h2>
+
+  <div class="card" id="model-the-domain">
+    <h4>11 · Model the Domain <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-model-the-domain/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-model-the-domain/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>把领域编码进数据结构而不是散落在条件分支里：状态机替代散落布尔或阶段判断，类型模型替代松散参数，map/registry/判别联合替代跨文件分支，reducer 替代随意修改，索引/队列/规范化集合匹配访问模式。别硬来：形状清楚、局部、不太会长的无聊代码就留着；怀疑"加了间接层却不删分支或非法状态"的抽象。跳过的征兆：一个功能给 if/else 链再加一支，或第二个必须与第一个保持同步的布尔。<strong>何时触发：</strong>写有状态逻辑、分支很多、或跨文件重复同一形状假设的代码。</p>
+  </div>
+
+  <div class="card" id="boundary-discipline">
+    <h4>12 · Boundary Discipline <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-boundary-discipline/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>在数据穿过系统边界处（CLI 参数、配置文件、外部 API、网络）做校验、收窄类型、处理错误；内部信任类型——不重复校验、不冗余判空。在边界把原始数据解析成领域类型；别把传输/框架类型泄漏到公共接口。业务逻辑住在无框架依赖的纯函数里，调用它们的壳要薄。两问：这数据现在正在过边界吗？不是的话校验就是冗余。这能成为壳只负责调用的纯函数吗？能就抽出来。</p>
+  </div>
+
+  <div class="card" id="type-system-discipline">
+    <h4>13 · Type System Discipline <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-type-system-discipline/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-type-system-discipline/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>让编译器拒绝不可能的状态、混用的原始类型、未处理的变体：给语义不同的同型参数各自品牌类型（创建时校验一次）；外部数据在解析前是未类型化的（JSON、RPC 载荷、CLI 参数、配置、环境变量、数据库行都要过边界解析函数返回类型化模型）；类型从权威 schema 派生，不要手写平行接口。TypeScript 语法细节见 <a href="0003-prompt-atlas-skills.html#typescript-best-practices">/typescript-best-practices</a>。</p>
+  </div>
+
+  <div class="card" id="make-operations-idempotent">
+    <h4>14 · Make Operations Idempotent <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-make-operations-idempotent/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-make-operations-idempotent/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>每个改状态的操作都要收敛到正确状态，不管跑几次、上次在哪停。每一步从<strong>现存状态</strong>推导，而不是从"上次打算做什么"推导：读当前状态、对比目标、只应用差值。运行留下的任何东西（锁、临时文件、半写记录、已认领任务）必须能被下一次运行用"上次可能停在任何地方都成立"的证据识别为陈旧；写临时路径再 rename 到位。测试：跑两次会怎样？上次在每一个可能点崩了会怎样？答案取决于遗留物就加对账步骤。<strong>何时触发：</strong>设计会在崩溃与重试间运行的命令、生命周期步骤、循环。</p>
+  </div>
+
+  <div class="card" id="migrate-callers-then-delete-legacy-apis">
+    <h4>15 · Migrate Callers Then Delete Legacy APIs <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>引入新内部 API 且旧调用者还在时，<strong>同一波</strong>迁移调用者并删旧 API，不养兼容层；把测试更新到新契约，删掉只保护重构前实现细节的测试。<strong>何时适用：</strong>没有外部用户依赖向后兼容；项目承受得起协同的破坏性变更；新 API 是简化/重构计划的一部分。</p>
+  </div>
+
+  <div class="card" id="separate-before-serializing-shared-state">
+    <h4>16 · Separate Before Serializing Shared State <span class="tag">架构</span></h4>
+    <p class="src">skills/principle-separate-before-serializing-shared-state/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-separate-before-serializing-shared-state/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>并发 actor 可能写同一文件、分支、键或对象时，先问它们是真的需要同一个共享对象，还是在发布各自独立的事实；默认给每个 actor 自己的文件/键/分支/状态目录，只在读取处合并。两个 worker 各写自己字段进同一个 <code>state.json</code> 仍然是共享修改。只有"同一个共享写目标是真不变量"时才<strong>结构化地</strong>串行（锁文件、单写者、顺序阶段、CAS）。"指令不是并发控制"，"我们需要一把锁"是先要质疑的气味。<strong>纠偏句：</strong><code>separate before serializing shared state. give each attempt its own worktree, no locks.</code></p>
+  </div>
+
+  <h2>三、Verification · 什么才算证据（5 条）</h2>
+
+  <div class="card" id="prove-it-works">
+    <h4>17 · Prove It Works <span class="tag accent">验证 · 最常被点名</span></h4>
+    <p class="src">skills/principle-prove-it-works/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-prove-it-works/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>对<strong>真实的东西</strong>直接验证：跑功能、读实际值、看 diff。代理指标（文件 mtime、自述、缓存输出、"能编译"）不算。检查失败时，<strong>先怀疑观测方法再怀疑系统</strong>。能写脚本就写：可重跑对比的确定性脚本胜过看一次；输出放在人能看到的地方；只有需要事后审计时才提交。<strong>纠偏句：</strong><code>apply prove it works. show me the real output, not the build log.</code></p>
+  </div>
+
+  <div class="card" id="fix-root-causes">
+    <h4>18 · Fix Root Causes <span class="tag">验证</span></h4>
+    <p class="src">skills/principle-fix-root-causes/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-fix-root-causes/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>修故障，不是修它冒出来的地方；根因是系统<strong>第一次</strong>做了不该做的事或没处理本该处理的状态。先复现；一直问"为什么"直到答案变成代码里的一个错误决定；卡住就插桩读实际状态。问"触发症状的状态是否合法"：合法就在代码出错处处理；本不该存在，那么在那里的检查只是在藏 bug——找出是什么产生了它（守卫、重试、吞异常、截断值、丢弃状态是常见的藏法）。修模式不修实例（找出所有同病处）。如果关键事实是深挖出来的，提议一个便宜、常开、本可第一眼就显示的信号。<strong>对比：</strong>"快速补丁有害"——创可贴会被下一个 agent 复制。</p>
+  </div>
+
+  <div class="card" id="sequence-verifiable-units">
+    <h4>19 · Sequence Work into Verifiable Units <span class="tag">验证</span></h4>
+    <p class="src">skills/principle-sequence-verifiable-units/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-sequence-verifiable-units/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>把工作排成小单元，每个结束在一个可检查状态，当前没绿就不前进。在扫荡、迁移或一连串相似编辑里，每个单元是一个括号：已知良好状态 → 一次改动 → 跑检查 → 继续；即使工具自动完成编辑也要逐单元跑检查。交付顺序本身要能证明工作：失败测试在前修复在后，减法在重塑之前，基线在处理之前；每个 commit 独立落地。</p>
+  </div>
+
+  <div class="card" id="test-behavior-not-implementation">
+    <h4>20 · Test Behavior, Not Implementation <span class="tag">验证</span></h4>
+    <p class="src">skills/principle-test-behavior-not-implementation/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-test-behavior-not-implementation/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>测试是"关于代码用户能通过接口观察到什么"的断言：返回值、错误、可读回的状态、对外部系统的效果。私有辅助函数、内部调用顺序、中间数据是<strong>实现</strong>。用两个想象编辑判每个测试：<strong>弄坏行为</strong>（错值、跳过或重复效果）测试仍过 → 什么也没证明（常见病因：松断言、用被测代码算期望值、断言测试自己造的数据）；<strong>改内部</strong>但保持所有可观察结果测试却红 → 被钉在实现上。保留抓得住第一个、经得起第二个的测试，其余重写或删。用具体输入走公共接口，期望值从需求推导；外部服务收到什么算行为，调内部辅助不算。"这永远不会发生"要配一个"发生了"的用例；断言调用者会分支的错误类型，不是错误消息。</p>
+  </div>
+
+  <div class="card" id="explain-the-number">
+    <h4>21 · Explain the Number <span class="tag">验证</span></h4>
+    <p class="src">skills/principle-explain-the-number/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-explain-the-number/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>跑之前先写决定与噪声下限；跑间波动大于效应就停。问"<strong>为什么不是两倍？</strong>"——从运行中取的 profile 或计数器说出限制资源或代码路径，读代码猜的不算限制因素。列出这个数字还可能量到什么（错误、跳过/缓存的工作、没跑的代码、没调优的一边、噪声、太小无关的部件），逐一用证据排除。数字永远带着运行次数、波动范围与限制因素。性能数字用 <a href="0003-prompt-atlas-skills.html#benchmark-checklist">/benchmark-checklist</a>；eval 结果问：每次运行都真的做了任务吗？差距跨试次与模型还在吗？场景重要吗？</p>
+  </div>
+
+  <h2>四、Delegation · 让并行不失控（2 条）</h2>
+
+  <div class="card" id="guard-the-context-window">
+    <h4>22 · Guard the Context Window <span class="tag">委派</span></h4>
+    <p class="src">skills/principle-guard-the-context-window/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-guard-the-context-window/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>把大块阅读（大输出、长文件、重复读、扇出规划）路由给子代理，主线程只留摘要，不放大载荷。原因：上下文溢出会降低推理质量、制造压缩伪影、让进展停摆。模式：给阶段定大小、封顶范围（每阶段文件数、回合预算、算上机制成本）。</p>
+  </div>
+
+  <div class="card" id="never-block-on-the-human">
+    <h4>23 · Never Block on the Human <span class="tag">委派</span></h4>
+    <p class="src">skills/principle-never-block-on-the-human/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-never-block-on-the-human/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>人异步监督，agent 必须保持不阻塞：做合理决定、继续、让人事后纠偏——代码可逆可审，错误决定通常比阻塞便宜。先做再展示（"Don't ask 'should I do X?' Do X, explain why."）；让系统自愈（注意到问题就记下、下一轮修）；不可逆动作（force-push、删生产数据、发外部消息）仍需确认；可逆动作（写代码、改笔记、拆任务）不等；产品方向来自人，执行不该阻塞。</p>
+  </div>
+
+  <h2>五、Meta · 让教训住进结构（1 条）</h2>
+
+  <div class="card" id="encode-lessons-in-structure">
+    <h4>24 · Encode Lessons in Structure <span class="tag accent">元原则</span></h4>
+    <p class="src">skills/principle-encode-lessons-in-structure/SKILL.md · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/principle-encode-lessons-in-structure/SKILL.md">原文</a></p>
+    <p><strong>规则：</strong>当你发现自己第二次写同一句指令，把它编码成 lint、元数据标记、运行时检查或脚本，而不是更多文字。叶文件补：如果教训需要判断、无法编码，就把指令放得更显眼并加一个失败模式示例。<strong>推论：</strong>"If the fix is structural, only use the structural fix. The instruction is the symptom." <strong>何时触发：</strong>你第二次写同一句提醒。/correct、/no-prose、/reflect 都建立在它上面。</p>
+  </div>
+
+  <h2>附：原则与场景速查（不知道喊哪条时看这里）</h2>
+  <table>
+    <tr><th>现场症状</th><th>先喊这条</th></tr>
+    <tr><td>agent 一上来就加抽象、加兼容层、diff 越写越大</td><td>Laziness Protocol / Subtract Before You Add</td></tr>
+    <tr><td>同一类修复连着失败两次</td><td>Attack the Premise</td></tr>
+    <tr><td>只改编译通过就宣布完成 / 拿自述当证明</td><td>Prove It Works</td></tr>
+    <tr><td>在症状处加 guard / 吞异常 / 重试掩盖</td><td>Fix Root Causes</td></tr>
+    <tr><td>代码能追但绕来绕去、状态到处 mutable</td><td>Minimize Reader Load</td></tr>
+    <tr><td>一堆 if/else 和互相同步的布尔</td><td>Model the Domain</td></tr>
+    <tr><td>到处校验、到处 try/catch</td><td>Boundary Discipline</td></tr>
+    <tr><td>两处参数都是 string 总传反</td><td>Type System Discipline (+ /typescript-best-practices)</td></tr>
+    <tr><td>两个 agent 抢同一个分支/文件</td><td>Separate Before Serializing Shared State</td></tr>
+    <tr><td>留下旧 API 兼容层、新旧两条路并存</td><td>Migrate Callers Then Delete Legacy APIs</td></tr>
+    <tr><td>一次大改全堆一起、坏了不知道哪步</td><td>Sequence Work into Verifiable Units</td></tr>
+    <tr><td>报了个惊艳的加速数字</td><td>Explain the Number (+ /benchmark-checklist)</td></tr>
+    <tr><td>测试只在实现改动时红、行为坏了还绿</td><td>Test Behavior, Not Implementation</td></tr>
+    <tr><td>同一个步骤做三遍手、重复第二次提醒</td><td>Build the Lever / Encode Lessons in Structure</td></tr>
+    <tr><td>写复杂功能前想都没想就写第一版</td><td>Foundational Thinking / Exhaust the Design Space</td></tr>
+    <tr><td>agent 停下来问"要我做 X 吗？"（可逆的）</td><td>Never Block on the Human</td></tr>
+    <tr><td>主对话塞满日志和长文件</td><td>Guard the Context Window</td></tr>
+  </table>
+
+  <footer class="lesson-nav">
+    <span><a href="0003-prompt-atlas-skills.html">← 上一篇：提示词图谱</a></span>
+    <span>下一篇：<a href="0005-lauren-prompts-decoded.html">公开提示词逐条解码 →</a></span>
+  </footer>
+</main>
+</body>
+</html>

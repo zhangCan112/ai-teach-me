@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 6 课 · 动手前的工具箱：理解、对齐与设计技能</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 6 课 · 约 25 分钟</span>
+  <h1>动手前的工具箱：理解、对齐与设计技能</h1>
+  <p class="lede">pstack 有大半技能不写业务代码：它们让你在动手前<strong>把问题搞清、把话说准、把设计选对</strong>。这一课逐个精读这一族：理解类（how / why / teach / recall）、对齐类（in-your-own-words / sharpen / reframe）、设计类（architect / arena / swarm / interrogate / blast-radius / figure-it-out），最后用一张"设计阶梯"收束。</p>
+
+  <h2>一、理解类：机制、动机、教学、回忆</h2>
+  <table>
+    <tr><th>技能</th><th>回答什么</th><th>关键做法与原文</th><th>教了什么</th></tr>
+    <tr><td><code>/how</code></td><td>现在怎么工作？新代码该放哪？</td><td>一个只读子代理探索并一次写完："写给一位不熟这个区域的资深工程师，让他读完后能自信地在这里工作"；主对话只做轻度清晰化，"Do not substantially rewrite it."</td><td>解释的标准是"新人读完能上手"；探索交给只读子代理护住主上下文；不篡改发现</td></tr>
+    <tr><td><code>/why</code></td><td>当初为什么这样设计？</td><td>"Answer from the record, not the code"：读引入与每次修改的 commit 和 PR 讨论；引用作者原话；把自己的推断标为推断；说出记录回答不了什么</td><td>动机在历史记录里；"没人写下为什么"也是一个答案；引文 vs 推断要分开</td></tr>
+    <tr><td><code>/teach</code></td><td>让我真正理解一个改动或子系统</td><td>先定"该带走哪几件事"；并行跑 how + why；先给白话定义再绑到眼前案例；<strong>图要一张张搭</strong>（教 A→B→C 就画三次：先 A→B，再加 C，再加返回边）；不印"核心洞见/TL;DR"；最小完整答案先行</td><td>教学不是摘要：递进图 + 论证（"convince me it fixes the cause and not the symptom"）；agent 讲解时也必须重读代码、给每个论断找证据</td></tr>
+    <tr><td><code>/recall</code></td><td>关于 X 我最近做到哪了？</td><td>从<strong>历史聊天 + 共享记录</strong>（issue、已合/被回滚的修复、仍在报的错）重建；并行子代理切块挖转录本 + 按来源各派一个调查者；用 git/gh 核对；输出 Capsule(≤5) / Threads（带状态标签）/ Problems(≤5) / Next move</td><td>上下文不只在聊天里；输出契约让进度一眼可判；先锁范围再挖</td></tr>
+  </table>
+  <p class="small">同族的还有两个"同步"技能：<code>/ketchup</code>（只读补课：上一条消息后变了什么 + 每个等你拍板的事项都能只读回复做决定；≤100 词；待办优先）与 <code>/bro</code>（40 词：把上一条消息用人话重说）。细节见 <a href="../reference/0003-prompt-atlas-skills.html">提示词图谱</a>。</p>
+
+  <h2>二、对齐类：把话说清的三件套</h2>
+  <div class="card">
+    <h4>/in-your-own-words <span class="tag green">全文一句话</span></h4>
+    <div class="prompt">Restate in your own words what you think the user's goals are and what problem they're trying to solve.</div>
+    <p class="small"><strong>教了什么：</strong>动手前对齐的最低成本：误解在写代码前暴露，只花一条消息。Non-negotiables 第一条就是它。</p>
+  </div>
+  <div class="card">
+    <h4>/sharpen <span class="tag">改深不加大</span></h4>
+    <p class="small">先答四问：① 顶尖专家会做哪些你没要求的？② 他们会从什么最原始的材料入手？③ 用什么方法与工具？④ 除了你和我，什么能证明结果对？然后重写你的提示词，让它要求 agent<strong>对任何实验能定的选择做原型并推荐</strong>；<strong>实验定不了的产品/偏好选择留给你</strong>。它不做任务，只交回重写后的提示词。</p>
+    <p class="small"><strong>教了什么：</strong>"deep, not bigger"；把"事实题"（做实验）与"价值题"（你拍板）分开。</p>
+  </div>
+  <div class="card">
+    <h4>/reframe <span class="tag">补词汇</span></h4>
+    <p class="small">从你的文件、代码与描述出发（不是摘要）；若可能指多个问题，先列 2–3 个候选与区分信号；给 8–12 个术语按"多大程度改变你要做的东西"排序，每个配一句白话、对应你描述哪部分、一个真实项目/论文/系统的链接、以及它让你能向 agent 要什么；借 2–3 个邻近领域并说清类比在哪失效；指出你漏掉的；用新词重写你的描述。"Open every link and confirm it uses the term that way. Cut any citation you can't confirm."</p>
+    <p class="small"><strong>教了什么：</strong>"you can only prompt what you can imagine"；词汇决定需求；引用必须核实。</p>
+  </div>
+
+  <h2>三、设计类：五个工具，一张阶梯</h2>
+  <p>官方指南第 4 章给了一张"任务值得多少设计工作"的阶梯（<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/04-design.md">guide 04</a>）：</p>
+  <table>
+    <tr><th>情形</th><th>用什么</th><th>核心原文 / 要点</th></tr>
+    <tr><td>小而完成的改动，你不太放心</td><td><code>/interrogate</code></td><td>多模型当对手，<strong>只保留能重跑复现且违反意图的发现</strong>；不改代码；"No findings is a valid result." 记得读 Dropped 列表</td></tr>
+    <tr><td>跨函数边界或改变所有权</td><td><code>/architect</code>（大/争议时带 <code>/arena</code>）</td><td>"Trace every system the change touches, then sketch <strong>two different shapes</strong> ... pick the one where <strong>each piece of state has one owner, each task has one way to do it, and callers need to know least</strong>. Redesign instead of patching if workarounds repeat."</td></tr>
+    <tr><td>独立决策（命名、格式、算法）</td><td><code>/arena</code></td><td>同一 brief 并行 N 候选（默认跨模型家族）→ 跨厂商裁判按 rubric 打分 → <strong>亲自读完每个候选</strong> → 选底座 → <strong>手工</strong>嫁接败者亮点 → 验证</td></tr>
+    <tr><td>覆盖矩阵、并行检查、已声明臂的赛马</td><td><code>/swarm</code></td><td>切片/竞赛并行；事前声明 <code>first pass</code> / <code>rank all</code> / <code>best-of</code>；每人回执 <code>PASS</code> / <code>ISSUES</code> / <code>BLOCKED</code> + 证据；<strong>缺口不算通过</strong>；汇总一份报告</td></tr>
+    <tr><td>跑一下就能回答的开放问题</td><td><strong>Prototype</strong>（playbook）</td><td>丢弃式原型放切换器后，按截图/观察选；别对抽象计划做对抗评审</td></tr>
+    <tr><td>昂贵、难回退的争议设计</td><td><code>architect</code> → <code>interrogate</code></td><td>先定型，发货前让对抗者破坏并只留可复现发现</td></tr>
+    <tr><td>跨多个 PR 的工作</td><td><strong>Multi-phase plan</strong>（playbook）</td><td>设计定下来之后才写计划；每个 PR 带 unit + live + perf 三类证据框</td></tr>
+    <tr><td>diff 之外的破坏面</td><td><code>/blast-radius</code></td><td>找出承重的那一两个安全事实，<strong>跑代码证明</strong>；把握停在五级阶梯的哪一级要说出来</td></tr>
+    <tr><td>大迁移 / 跨切面 / 无现成剧本</td><td><code>/figure-it-out</code></td><td>先定可证伪完成谓词、量化范围、严格度；拆原子单元、先建 harness 与基线、科学循环、决策日志</td></tr>
+  </table>
+
+  <h3>深读 1：arena 为什么是"比稿 + 嫁接"而不是"投票"</h3>
+  <p>看原文六个阶段：Frame（同一提示词 = 契约；派生 3–6 条 rubric，<strong>只给挑选者看</strong>，候选只看到任务）→ Fan out（一条消息并行 N 个，各自独立 worktree/目录）→ <strong>Cross-judge</strong>（一个只读裁判，<strong>绝不来自父模型厂商</strong>，Fable 也算 Claude 厂商）→ Pick a base（亲自从头读每个候选；与裁判一致 = 确认，不一致 = 有一方偏了或 rubric 含糊；两难取更干净边界/更小 API）→ Graft（每个败者通常只取一两处亮点，<strong>手工</strong>熔进底座，让结果在一个心智模型下自洽；若候选收敛到一个形状 = 强共识，直接用；若大分歧 = Phase A 规格不足，<strong>重来而不是平均</strong>）→ Verify。<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/arena/SKILL.md">[arena/SKILL.md]</a></p>
+
+  <h3>深读 2：interrogate 的"可执行证据"原则</h3>
+  <div class="prompt">Break this change. Prove each finding with a run against the real code ... Leave out anything you did not run.
+... No findings is a valid result.
+[Verify] Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest.</div>
+  <p>Output 只有三段：<strong>Intent</strong>（用 in-your-own-words 复述的意图）、<strong>Findings</strong>（命令、输出、如何违背意图、哪些对抗者发现）、<strong>Dropped</strong>（每个对抗者丢了几条、为什么）。不改任何代码。<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/interrogate/SKILL.md">[interrogate/SKILL.md]</a></p>
+  <div class="callout"><p><strong>作者后来的修正：</strong>2026-11-03 她说自己现在认为对抗式评审"mostly a waste of tokens"，更愿意把 token 花在<strong>实证 + 形式化验证</strong>上：评审者不知道产品目标、作者 agent 又太容易照单全收。所以把 interrogate 当一件工具，不当每单必点的仪式。</p></div>
+
+  <h3>深读 3：blast-radius 的"五级把握阶梯"</h3>
+  <p>"Listing the callers is not the job... The job is the breakage grep won't show you." 对每个安全所依赖的事实，尽量往下走并说出停在哪一级：<strong>① 你说了 → ② 你指到 <code>file:line</code> 或库源码 → ③ 你演示坏情况到不了 → ④ 你写了脚本/测试调真实代码跑出来 → ⑤ 你在运行的应用里复现。</strong>通常第 4 步就是一个小脚本，import 应用同款的库、调用你担心的那个函数。<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/blast-radius/SKILL.md">[blast-radius/SKILL.md]</a></p>
+
+  <h3>深读 4：figure-it-out 的五个阶段</h3>
+  <ul class="small">
+    <li><strong>A · Frame：</strong>把 done 写成可证伪谓词；量化范围与工作量；严格度偏高（单向门与高破坏面更严，可逆低风险更松）。"Rigor is gates and artifacts, not 'try harder'." 长时间运行值得一个检查点。</li>
+    <li><strong>B · Design the workflow：</strong>拆成原子、可独立落地的单元，<strong>最危险的未知排最前</strong>；脚手架与验证先于功能；先建验证 harness 并抓改动前基线（老值 vs 新值）；单向门设计走 architect（带 arena），机械工作跳过；只沿接缝并行、每个 worker 独立 worktree；写出阶段表给人看。</li>
+    <li><strong>C · Run the loop：</strong>每个单元是实验：假设 → 最小改动 → 在真实产物上对照谓词测量 → 推进就留，没推进就回滚；判词只有 VERIFIED / NOT VERIFIED / INCONCLUSIVE（inconclusive 不算通过）；<strong>太容易通过时先怀疑观测方法</strong>；不要藏阴性结果。</li>
+    <li><strong>D · 审计线索：</strong>用 show-me-your-work；大型到值得提交进 PR。</li>
+    <li><strong>E · 整体验证并交回：</strong>对照 Phase A 的谓词在真实产品上检查；反复出现的纠正编码成闸门/lint/检查/脚本。</li>
+  </ul>
+
+  <h2>四、练习：这种情况你点哪个？</h2>
+  <div class="card">
+    <p><strong>1.</strong> 你不确定一个 30 行的 diff 会不会影响某条冷门路径。</p>
+    <details><summary>对照</summary><p><code>/blast-radius</code>：找出一两个"之所以安全"的承重事实，写脚本调真实代码证明它。不是 grep callers。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>2.</strong> 要改订单状态机的类型与模块边界，评审会上两个方案吵不下。</p>
+    <details><summary>对照</summary><p><code>/architect</code> 先画两个不同形状（状态单一所有者、任务单一做法、调用者知道最少）；属于大/争议设计时直接走 <code>/arena</code> 比稿。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>3.</strong> 想问"这个重试上限当初为什么设成 5，现在还成立吗？"</p>
+    <details><summary>对照</summary><p><code>/why</code>：从 commit、PR 讨论、issue 记录回答；引用作者原话、标出推断、说清记录回答不了的部分。不是 <code>/how</code>。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>4.</strong> 一个老仓库里 40 个包各有一份 check.sh，你要一次确认每个包都过。</p>
+    <details><summary>对照</summary><p><code>/swarm</code>：每包一个 worker，各自独立 scope 与检查，回执 PASS / ISSUES / BLOCKED + 证据；父对话汇总一份报告，缺口不算通过。不是 arena（不是同一任务多方案选优）。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>5.</strong> 你能隐约描述想要一种"点了立刻有反应、失败了再回滚"的界面，但叫不出名字。</p>
+    <details><summary>对照</summary><p><code>/reframe</code>：它会给出 <em>optimistic UI</em> 等 8–12 个术语、真实项目链接并核实、借邻近领域、重写你的描述；然后可接 <code>/sharpen</code> 把提示词改深。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>6.</strong> 把整个仓库从旧解析器迁到新解析器，跨 15 个包、你中途要离开。</p>
+    <details><summary>对照</summary><p><code>/figure-it-out</code>：没有现成剧本的大型跨切面工作，先定可证伪谓词（旧调用方为零、全部 fixture 通过、旧 API 删除）与严格度，拆单元、建 harness、留决策日志。</p></details>
+  </div>
+
+  <h2>五、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>理解类：<code>/how</code> 给机制、<code>/why</code> 从记录给动机、<code>/teach</code> 揉成递进的教学、<code>/recall</code> 从聊天 + 共享记录重建上下文。</li>
+    <li>对齐类：<code>/in-your-own-words</code> 先复述；<code>/sharpen</code> 改深不加大并分开事实题与偏好题；<code>/reframe</code> 补领域词汇并核实链接。</li>
+    <li>设计类看阶梯：architect 画两个形状；arena 同题比稿选底座手工嫁接；swarm 切片/赛马并汇总；interrogate 只留可重跑复现的发现；blast-radius 找承重事实并跑出来；figure-it-out 为无剧本的大活设计剧本。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/04-design.md">guide 04 · Design before you write code</a>（约 12 分钟）：它把 architect / arena / swarm / interrogate / prototype / README-first / plan-last 连成一条完整思路。再挑读 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/arena/SKILL.md">arena</a> 与 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/interrogate/SKILL.md">interrogate</a> 原文。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>对 arena 和 swarm 的区别、或该不该用 interrogate，有具体场景就发来，我帮你对到技能上。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 7 课 · 验证、交付与清理类技能</strong>：tdd、benchmark-checklist、验证技能（verify-&lt;app&gt; + Feature Map）、形式化验证与 statechart、unslop / technical-writing / no-comments / no-prose、correct / reflect / automate-me、show-me-your-work，以及 shipping 与 babysit 的"作者≠裁判"。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 6 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "arena 与 swarm 最核心的区别是：",
+    "options": [
+      "arena 只能用于设计，swarm 只能写代码",
+      "arena 同题比稿选底座，swarm 切片汇总",
+      "arena 不需要裁判，swarm 需要裁判",
+      "arena 在本机跑，swarm 全在云端跑"
+    ],
+    "answer": 1,
+    "explain": "arena：所有候选同一份 brief，跨厂商裁判打分，协调者选底座、手工嫁接败者亮点。swarm：把独立切片或已声明臂的竞赛分给 worker，汇总三态回执。"
+  },
+  {
+    "q": "interrogate 对抗评审中，一条发现能留下的唯一条件是：",
+    "options": [
+      "至少有两个模型都提到了它",
+      "它听起来有道理且风险很高",
+      "重跑命令证明它违反了意图",
+      "评审者认为它是严重缺陷"
+    ],
+    "answer": 2,
+    "explain": "\"Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest.\" 纯风格、命名、结构或需要未来改动才成立的担忧全进 Dropped。"
+  },
+  {
+    "q": "architect 要求给方案画\"两个不同形状\"，并优先选满足哪组条件的那一个？",
+    "options": [
+      "状态单一所有者，调用者知道最少",
+      "代码行数最少，抽象层数最多",
+      "用满设计模式，接口保持宽泛",
+      "模块数量最多，每个模块最小"
+    ],
+    "answer": 0,
+    "explain": "原文：each piece of state has one owner, each task has one way to do it, and callers need to know least。"
+  },
+  {
+    "q": "关于 /why 技能，下面哪一句是它的原文原则？",
+    "options": [
+      "从代码回答，不查历史提交",
+      "凭经验推断，不标注任何推断",
+      "只引用最后一条提交的说明",
+      "从记录回答，不靠读代码猜动机"
+    ],
+    "answer": 3,
+    "explain": "\"Answer from the record, not the code ... Cite what the authors wrote, mark your own inferences as inferences, and say what the record does not answer.\""
+  },
+  {
+    "q": "blast-radius 的\"五级把握阶梯\"中，站在最高一级的做法是：",
+    "options": [
+      "指出相关代码的具体行列号",
+      "在运行的应用中复现该事实",
+      "口头说明它应该不会出事",
+      "写一段论证说明风险不大"
+    ],
+    "answer": 1,
+    "explain": "五级：你说 → 指到 file:line → 推演坏情况到不了 → 写脚本/测试跑出来 → 在运行的应用里复现。第 4 步通常就够用，且要说出自己停在哪级。"
+  },
+  {
+    "q": "关于 /sharpen，下面哪种说法是正确的？",
+    "options": [
+      "它直接替你把任务做完并提交",
+      "它扩大需求范围，加更多功能",
+      "它只重写提示词，并让原型回答事实题",
+      "它把产品偏好也拿去做实验决定"
+    ],
+    "answer": 2,
+    "explain": "/sharpen \"doesn't do the task\"：它把提示词改深，要求 agent 用原型解决实验能定的选择，而把实验定不了的产品/偏好选择留给你。"
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0006 · 架构模式迁移专项：MVC → MVVM / TCA</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0005-coexistence-engineering.html">上一课</a></span>
+  <span>第 6 课 / 8</span>
+</header>
+
+<h1>架构模式迁移专项：MVC → MVVM / TCA</h1>
+<p class="subtitle">框架迁移换的是砖，范式迁移换的是受力结构——分析重心从「桥架在哪」转向「状态往哪流、依赖朝谁指」。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">你的迁移项目有三根轴：换 UI 框架（第 5 课的互操作桥）、换架构范式（本课）、改组织结构（第 7 课）。范式这根轴最容易被低估——语言不变，UI 框架甚至可以不变，变的只是组织代码的方式。但前五课攒下的整套工具（现状地图、切片、波次、DoD）都要换一组「列名」才能继续用。本课就把这些列换好，并用 Tripadvisor 的完整案例走一遍分析链。</p>
+</div>
+
+<h2><span class="secno">§1</span>范式迁移 vs 框架迁移：接缝换了形态</h2>
+
+<p>你的项目里最可能的情形是三根轴耦合在一起迁。耦合可以，但分析时必须拆开——每一根轴要能独立回答「为什么换」。Tripadvisor 的决策顺序就是证据：他们弃 MVVM-C 的首要理由是<strong>导航失控</strong>，SwiftUI 兼容只是顺带的第二收益<sup><a href="#f1">[1]</a></sup>。把两根轴分开看：</p>
+
+<table>
+  <tr><th>维度</th><th>框架迁移（UIKit → SwiftUI）</th><th>范式迁移（MVC/MVVM → TCA）</th></tr>
+  <tr><td>变的是</td><td>渲染与生命周期的框架</td><td>组织代码的范式：状态、事件、依赖</td></tr>
+  <tr><td>不变的是</td><td>架构模式可以不变</td><td>语言不变，UI 框架甚至也可以不变（<a href="https://github.com/pointfreeco/swift-composable-architecture">TCA 明确支持 UIKit</a>）</td></tr>
+  <tr><td>接缝形态</td><td>互操作桥（<code>UIHostingController</code> 等）</td><td>状态边界与依赖方向：旧代码持有 Store，事件转 Action</td></tr>
+  <tr><td>分析重心</td><td>桥的位置与装配纪律</td><td>谁拥有状态、事件怎么流、依赖朝谁指</td></tr>
+  <tr><td>差距矩阵的列</td><td>页面/组件、导航、生命周期</td><td>状态所有权、事件流、导航模型、依赖方向、测试策略</td></tr>
+</table>
+
+<p>范式迁移也有桥，只是形态变了——<strong>Store 桥</strong>：旧代码持有新范式的 Store，把原来的方法调用转成 <code>send</code>。TCA 作者在官方讨论里亲自认证过这种做法：他们曾用「把旧状态管理器的更新转发成一个同步 Action」的包装层，帮客户从 ReSwift 全库渐进迁到 TCA（<a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/352">#352</a>）；也有工程师从 Coordinator-MVC 逐 feature 重写成 TCA、用 Store 桥接回旧 App（<a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/523">#523</a>）：</p>
+
+<pre><code>// 范式迁移的桥：旧代码持有 Store，事件转成 Action
+final class LegacyCartViewController: UIViewController {
+    var store: StoreOf&lt;CartFeature&gt;!          // 旧 VC 持有新范式的 Store
+
+    @IBAction func checkoutTapped(_ sender: UIButton) {
+        store.send(.checkoutButtonTapped)     // 原来的方法调用 → send 一个 Action
+    }
+}</code></pre>
+
+<p>第 5 课的桥清单制度原样适用：这座桥同样要登记位置、启用点、流量与拆除条件。</p>
+
+<h2><span class="secno">§2</span>Tripadvisor：一条教科书级的分析链</h2>
+
+<p>背景：大型 iOS 团队（移动工程团队两年翻倍）、Server Driven UI 平台、MVVM-C 架构服役多年。2024 年 12 月决策迁 TCA，主笔是首席工程师 Ben Sarrazin<sup><a href="#f1">[1]</a></sup>。痛点是结构化的，不是情绪化的：</p>
+
+<blockquote>
+  "Perhaps the most painful aspect of our MVVM-C implementation is the navigation structure — or more accurately, the lack of one. Our coordinators can launch any other coordinator, creating a web of navigation possibilities that is nearly impossible to document or reason about."
+  <span class="who">— Ben Sarrazin, Tripadvisor：我们 MVVM-C 实现里最痛的是导航结构——更准确说，是没有结构。任何 coordinator 都能启动任何其他 coordinator，织出一张几乎无法文档化、也无法推理的导航网。<a href="https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-1-577cc0e36ec8">原文</a></span>
+</blockquote>
+
+<p>四个痛点按因果链排开：<strong>导航熵</strong>（上面的原话）；<strong>coordinator 锁死 UIKit</strong>——每个 coordinator 的构造器都收一个 <code>UINavigationController</code> 引用，引用式导航与 SwiftUI「UI 是状态的函数」根本冲突，想迁 SwiftUI 导航数月无进展；<strong>事件重复</strong>（同类事件多路分发）；<strong>Combine 胶水代码</strong>横跨两套 UI 范式<sup><a href="#f1">[1]</a></sup><sup><a href="#f2">[2]</a></sup>。</p>
+
+<p>选型纪律是本案例最值得抄的部分：<strong>先写需求清单，再挑架构</strong>。七条需求：集中可控可追踪的导航、SwiftUI 兼容、消除重复事件、类 responder-chain 的事件分发、低上手门槛、文档与社区完善、防止非法状态。拿着清单评估了 MVVM-R（Responder）等替代品之后才选定 TCA<sup><a href="#f1">[1]</a></sup>——这正是第 3 课「目标一页纸」的范式版：目标是能力清单，不是框架名字。</p>
+
+<p>落地三阶段，每阶段都能映射到前五课的工具：</p>
+
+<table>
+  <tr><th>阶段</th><th>动作</th><th>对应工具</th></tr>
+  <tr><td>① 知识地基</td><td>iOS Guild 内部讲座、用 TCA 建一个小号参照 App、写 MVVM-C → TCA 概念映射文档、定编码规范</td><td>第 4 课组织抗体治理：学习曲线是交付风险，学费先付在生产代码之外</td></tr>
+  <tr><td>② 叶到根</td><td>先迁「无子 ViewModel」的叶子：VM → store + reducer，逐层上移</td><td>波次排序叶子优先；VM 与 store 的结构同构是这条路的地基</td></tr>
+  <tr><td>③ 导航整合</td><td>不逐个替换 coordinator——叶子 coordinator 的导航职责上收给父级，逐级收敛，最终收敛为一个 TCA reducer 实现的全局 router（唯一导航事实源）</td><td>切片重组：目标不是新旧一比一，是更少的拥有点</td></tr>
+</table>
+
+<p>心智上的翻转被 Sarrazin 点为最大挑战：从「这个按钮被点了之后做什么」（action-first）到「把这个状态设为 true，那个屏就会出现」（state-first）<sup><a href="#f1">[1]</a></sup>。代价之外是实测收益：代码量减少 <strong>15–30%</strong>（coordinator 样板、重复事件处理、Combine 复杂度消失）；TestStore 让导航测试从「不可能」变为可能；测试还成了设计反馈——测试难写难读，通常说明代码该改<sup><a href="#f2">[2]</a></sup>。15–30% 就是第 4 课说的可观测里程碑：范式迁移的收益必须能被数字追到。</p>
+
+<h2><span class="secno">§3</span>MVVM 是终点，还是中间站</h2>
+
+<p>你的项目从 MVC 起步，真正的问题不是「TCA 好不好」，而是<strong>MVVM 这一站要不要停</strong>。objc.io《App Architecture》的横评给出了结构性判据——Matt Gallagher 的原话：MVVM-C 把数据依赖管得很好，尤其是展示依赖，<strong>但导航逻辑与交互逻辑在这个模式里的覆盖远不如展示逻辑</strong><sup><a href="#f3">[3]</a></sup>。Tripadvisor 的头号痛点（导航）恰好砸在这条结构性短板上——这不是执行不力，是模式边界。</p>
+
+<p>同一本书的实验组里还有 The Elm Architecture（TEA）：用值类型和一小撮变换描述整个程序，推理极简<sup><a href="#f3">[3]</a></sup>——TCA 是 TEA 的生产级后代（作者自认受 Elm 影响）。所以 MVVM → TCA 不是换个流行词，是「展示逻辑模式」换到「状态机模式」。</p>
+
+<table>
+  <tr><th>路线</th><th>什么时候对</th><th>代价</th></tr>
+  <tr><td><strong>两步走</strong>：先全库 MVVM，再评估 TCA</td><td>终点未定；只求先拆 Massive VC；团队连响应式绑定经验都没有</td><td>若终点是 TCA，等于两次全库迁移；且 MVVM 治不了导航这个核心痛点</td></tr>
+  <tr><td><strong>直跳 TCA</strong></td><td>SwiftUI 已是主力；导航是核心痛点；团队能付教育投资</td><td>学习曲线前置；引入上游依赖（见 §4）</td></tr>
+  <tr><td><strong>混合</strong>（多数大库的现实）</td><td>存量按切片迁，新 feature 默认新范式——第 5 课「新页面默认新栈」的同构规则</td><td>两种范式并存的纪律成本（DoD 要加范式项）</td></tr>
+  <tr><td><strong>不迁</strong></td><td>状态流简单、团队小、痛点清单列不满——第 1 课的合法结论</td><td>要写清重新评估的触发条件</td></tr>
+  </table>
+
+<div class="sidenote">
+  <span class="sn-label">VM 是资产，不是台阶</span>
+  MVVM 不是 TCA 的必修前置课——Tripadvisor 从 MVVM-C 起步照样要迁。但他们的叶到根策略之所以可行，正靠「TCA store 与 MVVM view model 的结构同构」<sup><a href="#f1">[1]</a></sup>：每个 VM 天然是一个 reducer 候选。评估存量库时把 VM 层的干净程度记进现状地图——它决定范式迁移的斜率。
+</div>
+
+<p>概念映射表——团队的第一份作业就是把这张表写成内部文档（Tripadvisor 的 Phase 1 产物）：</p>
+
+<table>
+  <tr><th>MVVM 世界</th><th>TCA 世界</th><th>迁移注意</th></tr>
+  <tr><td>ViewModel 的属性</td><td>State（纯值类型 struct）</td><td>状态变值语义：快照、diff、穷尽测试全靠它</td></tr>
+  <tr><td>方法 / 按钮回调</td><td>Action（enum case）</td><td>一个方法常要拆成多个细粒度 case</td></tr>
+  <tr><td>绑定 / 观察</td><td>Store + <code>@ObservableState</code></td><td>手写绑定层整体删除</td></tr>
+  <tr><td>Coordinator</td><td>状态化导航（父 Feature 持有路径 / 栈）</td><td>不是一比一替换：职责上收、层级收敛（§2 阶段③）</td></tr>
+  <tr><td>构造器注入依赖</td><td><code>@Dependency</code> / DependencyClient</td><td>services 层基本原样进依赖层（§4）</td></tr>
+  <tr><td>mock 单元测试</td><td>TestStore + 依赖覆写</td><td>穷尽断言：少写一个断言会红灯</td></tr>
+</table>
+
+<p>映射陷阱三条，全部来自真实翻车：<strong>照搬层级</strong>——Tripadvisor 的教训，照搬 MVVM-C 的 feature 层级会导致父子 Action 双向通信爆炸，共享行为要上收父组件<sup><a href="#f1">[1]</a></sup>；<strong>God Reducer</strong>——把 20 个方法直译成 20 个 case 的翻译腔；<strong>VM 塞进 State</strong>——把 ViewModel 对象当 State 属性塞进去，值语义当场死亡，范式只剩 API 没有内核。</p>
+
+<h2><span class="secno">§4</span>TCA 的分析要点：反推、依赖、测试、上游</h2>
+
+<p><strong>四色反推法</strong>——单向数据流对盘点的反推。对着现状地图里的 Massive VC，把行为清单标注成四类：State 候选（它是数据）、Action 候选（它是事件）、Effect 候选（它是副作用）、Dependency 候选（它碰外部世界）。标完之后，Action 候选的数量就是 reducer 的骨架规模，四色比例就是切片工期的估算依据——差距矩阵的范式版列名由此生成。</p>
+
+<p><strong>依赖层</strong>——services 不用改造成 reducer。这是 TCA 作者被问得最多的问题，Stephen Celis 的答疑原话：「你们 <em>services</em> 的 TCA 对应物是它的<strong>依赖层</strong>（由 swift-dependencies 驱动）——把每个 service 建模成 feature 用 <code>@Dependency</code> 就能取到的依赖」；reducer 按屏/feature 拆；「一个依赖可以访问另一个依赖」，跨 service 通信天然成立<sup><a href="#f4">[4]</a></sup>。依赖接口的现代写法是 <code>@DependencyClient</code> 宏——struct-of-closures 风格，配 <code>unimplemented</code> 默认值<sup><a href="#f7">[7]</a></sup>：</p>
+
+<pre><code>@DependencyClient
+struct CartClient {
+    var load: () async throws -&gt; [CartItem]
+    var applyCoupon: (_ code: String) async throws -&gt; Discount
+}
+// 测试里的默认形态：每个端点都是「未实现」——
+// 测试用到哪个端点就必须显式提供；没提供还调用了，测试当场失败。
+// 漏 mock 不会悄悄通过，而是红灯：这就是穷尽测试。</code></pre>
+
+<p><strong>可测试性</strong>——TestStore 的穷尽断言（收到未声明的状态变化→红）、副作用显式追踪、导航流可测（Tripadvisor：以前不可能）<sup><a href="#f1">[1]</a></sup>。社区证词同样直白：「测试性惊人，光用一个 mock 函数就能测整条逻辑」<sup><a href="#f5">[5]</a></sup>。</p>
+
+<p><strong>学习曲线与组织成本</strong>——必须进风险登记册的两条：① 曲线本身，社区评估者的原话「学习曲线更高，但每种新架构都有」<sup><a href="#f5">[5]</a></sup>，Tripadvisor 用整个 Phase 1 预付学费<sup><a href="#f1">[1]</a></sup>；② 组织摩擦，一支 8 团队共用一个 App 的队伍复盘：SPM 不允许同一框架多版本并存，升级 TCA 要全组织同步，iOS 15 的支持义务曾把 Observation 迁移整个卡住<sup><a href="#f8">[8]</a></sup>。</p>
+
+<p><strong>上游演进</strong>——选第三方架构（而非自研 MVVM）意味着你的架构有了上游，这是新型风险条目。TCA 2.0 截至本课（2026-11）仍在私测、无公开发布日（作者 4 月说「几乎肯定今年」，7 月仍「无可奉告」，<a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/3896">#3896</a>），当前稳定线是 1.26.x。Point-Free 的应对本身值得抄进评估报告：1.25 起 SwiftPM traits 提供「软弃用 / 硬弃用」开关（<code>ComposableArchitecture2Deprecations</code>），想准备 2.0 的团队逐 PR 消化 <code>Effect</code> → <code>EffectOf</code>、<code>onChange</code> 新形态等更替，不想动的团队不受打扰<sup><a href="#f6">[6]</a></sup>。评估表加一列：<strong>上游的路线图，你能不能跟</strong>。</p>
+
+<h2><span class="secno">§5</span>决策框架：TCA 何时过度，MVVM 何时不够</h2>
+
+<p>先看反向证据——顾问的义务是把不迁的选项也摆上桌。同一个社区帖里：有人评估后结论是「约 30–40% 的 TCA 代码才用于 feature 本身、<code>store.send</code> 的线程纪律要显式管、学习曲线偏高」，最终自写约 200 行的状态机配自建 VIPER；同帖另一条：「主力 App 都是 MVVM+C，TCA 让开发明显变快」<sup><a href="#f5">[5]</a></sup>。同一框架、两个结论，差异全在上下文。信号表：</p>
+
+<table>
+  <tr><th>维度</th><th>MVVM 够用</th><th>该认真评估 TCA</th></tr>
+  <tr><td>状态流</td><td>单屏内、表单/展示为主</td><td>跨 feature 共享、多屏要求同步（TCA 承诺一处变更处处可见<sup><a href="#f9">[9]</a></sup>）</td></tr>
+  <tr><td>导航</td><td>两三级、路径稳定</td><td>深链 / 认证拦截 / 条件路径织成网</td></tr>
+  <tr><td>测试诉求</td><td>展示逻辑为主</td><td>流程与副作用要求穷尽验证（金融、交易类）</td></tr>
+  <tr><td>UI 栈</td><td>UIKit 为主、暂不换</td><td>SwiftUI 主力或正在迁</td></tr>
+  <tr><td>组织</td><td>小团队、单仓单人可拍板</td><td>多团队共用代码库（要接受全员版本同步）</td></tr>
+  <tr><td>上游依赖</td><td>不想引入第三方架构</td><td>接受 Point-Free 路线图与 traits 节奏</td></tr>
+</table>
+
+<p>选型时还要记一条可逆性论据：Tripadvisor 把「可在任意层级 opt-in（必要时也能 opt-out）」明确列为选 TCA 的理由<sup><a href="#f1">[1]</a></sup>——范式可以按 feature 进出，不是单向门。与工具链的衔接：切片仍按 feature 切；波次仍叶子优先（社区证词：「从叶子节点和新功能开始，向内推进」<sup><a href="#f5">[5]</a></sup>）；切片 DoD 在第 5 课六项之外加三条范式项：<strong>TestStore 覆盖导航流、依赖全部经 DependencyClient、无 VM 残留桥</strong>。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 范式迁移现场</header>
+  <div class="body">
+    <p>五张卡，全是范式迁移排期会上会吵起来的那种问题。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§6</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">范式迁移三件套（约 60 分钟）</div>
+  <ol>
+    <li><strong>选型需求清单</strong>：把现状地图里的问题维度转成 Tripadvisor 式的需求清单（导航 / 状态共享 / 测试 / 上手门槛 / 上游依赖……），对「维持 MVC / MVVM / TCA」三选项逐项打分，写出你项目的范式裁决——「不迁」成立就写不迁，附重新评估的触发条件</li>
+    <li><strong>四色标注一个 Massive VC</strong>：挑一个 ≥800 行的 VC，把行为标成 State / Action / Effect / Dependency 四色，数出 Action 候选数——这就是该 feature 的 reducer 骨架规模与切片工期依据</li>
+    <li><strong>概念映射表 + 风险登记</strong>：为团队写一页「现有概念 → 目标范式概念」映射表（Tripadvisor Phase 1 的内部文档），并把「上游演进（TCA 2.0）」与「学习曲线」正式写进风险登记册：概率 / 影响 / 缓解</li>
+  </ol>
+  <p style="margin:0">第 2 项的四色比例会诚实地告诉你：哪些 feature 值得迁，哪些迁了只是换方言。</p>
+</div>
+
+<h2><span class="secno">§7</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：<a href="https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-1-577cc0e36ec8">The evolution of native engineering at Tripadvisor: Part 1</a>（Ben Sarrazin，Tripadvisor Tech，2025-05）——MVVM-C → TCA 的一手完整案例：痛点、需求清单、三阶段、心智翻转、15–30% 代码缩减，本课 §2 的全部依据。<a href="https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-3-design-system-flexible-framework-ebf9f27e62be">Part 3</a>（2025-12）是 SDUI 框架与 TCA 集成的续篇，进阶再读。</li>
+    <li><a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/3676">TCA Discussion #3676：Migrating from Services based architecture to TCA</a>——作者答疑：services → 依赖层的权威口径，10 分钟。</li>
+    <li><a href="https://www.pointfree.co/blog/posts/203-hard-deprecations-and-soft-landings-with-swiftpm-traits">Hard Deprecations and Soft Landings with SwiftPM Traits</a>（Point-Free，2026-03）——上游演进的治理工具：软/硬弃用开关怎么把「准备 2.0」变成日常 PR，15 分钟。</li>
+    <li><a href="https://www.objc.io/books/app-architecture/">App Architecture</a>（objc.io）——MVC / MVVM-C / TEA 横评的原始出处，「MVVM-C 的导航与交互逻辑覆盖弱」的作者原话在此；配套样例代码在 <a href="https://github.com/objcio/app-architecture">objcio/app-architecture</a>。</li>
+    <li><a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/1145">TCA Discussion #1145：TCA showcase</a>——正反证词同帖：从叶子向内迁的实践 + 自写 200 行状态机的反向决策。</li>
+  </ol>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 7 课《模块化专项：巨石 → SPM 模块》——范式理顺之后是组织结构那根轴：Wealthfront 在三种模块化路线里怎么选出 hybrid、Asana 的构建工具选型评估、Wayfair 的反模式清单，以及模块边界怎么用编译器强制住。<br>
+  <a href="0007-modularization-monolith-to-modules.html">进入第 7 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">把你项目里最乱的一条导航流、或最大的一个 VC 带进对话——四色标注现场做；你项目的「购物车级」共享状态、或者四色标完发现 Action 候选有 80 个的 feature，我们现场讨论切片怎么切。范式迁移的手感就是在真实的烂摊子上长出来的。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Benoit Sarrazin. <a href="https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-1-577cc0e36ec8">The evolution of native engineering at Tripadvisor: Part 1</a>. Tripadvisor Tech (Medium), 2025-05.</li>
+    <li id="f2">Sergio De Simone. <a href="https://www.infoq.com/news/2025/06/tripadvisor-tca-migration">How Tripadvisor Migrated to The Composable Architecture</a>. InfoQ, 2025-06.（一手源的转述稿）</li>
+    <li id="f3">Chris Eidhof, Matt Gallagher, Florian Kugler. <a href="https://www.objc.io/books/app-architecture/">App Architecture: iOS Application Design Patterns in Swift</a>. objc.io.</li>
+    <li id="f4">Stephen Celis. <a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/3676">Migrating from Services based architecture to TCA</a>. TCA Discussion #3676, 2025-05.</li>
+    <li id="f5">Point-Free 社区. <a href="https://github.com/pointfreeco/swift-composable-architecture/discussions/1145">TCA showcase</a>. TCA Discussion #1145, 2022-06.</li>
+    <li id="f6">Point-Free. <a href="https://www.pointfree.co/blog/posts/203-hard-deprecations-and-soft-landings-with-swiftpm-traits">Hard Deprecations and Soft Landings with SwiftPM Traits</a>. 2026-03.</li>
+    <li id="f7">Point-Free. <a href="https://www.pointfree.co/blog/posts/120-macro-bonanza-dependencies">Macro Bonanza: Dependencies</a>. 2023-11.</li>
+    <li id="f8">Rod Schmidt. <a href="https://rodschmidt.com/posts/composable-architecture-experience/">The Composable Architecture: My 3 Year Experience</a>. 2024-04.</li>
+    <li id="f9">Point-Free. <a href="https://github.com/pointfreeco/swift-composable-architecture">The Composable Architecture</a>. GitHub.（状态共享承诺：一处变更、处处可见）</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。范式迁移的坑大多不在 API，在「新范式外壳、旧范式内核」。",
+  cards: [
+    {
+      title: "选型的第一道裁决",
+      context: "你的 App 认证拦截和深链跳转的路径已经没人说得全，SwiftUI 占比 60%，团队 8 人、无人写过生产 TCA。首席工程师提议一步到位：立项「全库 TCA 化」，200 个界面全部排进路线图。",
+      options: [
+        { label: "需求清单先行，试点切片验证", verdict: "good",
+          why: "Tripadvisor 的链路：先把导航失控、锁死 UIKit、事件重复列成痛点，写成七条选型需求，评估过 MVVM-R 再定 TCA，落地从叶子和新功能开始。你的版本：挑一个导航最痛的叶子 feature 试点，拿 TestStore 把那条没人说得全的路径写成穷尽测试——<strong>证据比争论便宜</strong>，试点数据再决定波次怎么排。" },
+        { label: "先全面 MVVM 化作缓冲", verdict: "ok",
+          why: "若终点未定、团队连响应式绑定都生疏，两步走成立。但要诚实记账：如果终点是 TCA，这是两次全库迁移；且 MVVM 恰好不覆盖导航与交互逻辑（objc.io 横评的作者原话）——<strong>你最痛的痛点它治不了</strong>。缓冲可以，别把它包装成终点。" },
+        { label: "全库 TCA 化大立项", verdict: "bad",
+          why: "大爆炸重写的范式版：200 个界面一次排进路线图，共存期被拉到最长、双栈税最大化；更贵的是 8 个人在生产代码上从零学 TCA。第 1 课的分岔在这里同样适用——<strong>增量、按切片、可刹车</strong>。" }
+      ],
+      source: { label: "Tripadvisor Part 1：痛点驱动的选型链路", url: "https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-1-577cc0e36ec8" }
+    },
+    {
+      title: "按层扫还是按功能切",
+      context: "迁移排期会上，架构组提议：第一波先把全 App 的 ViewModel 层统一抽出来迁成 Reducer，UI 一律不动，下一波再统一换 UI。理由是「层内同类，批处理效率高」。",
+      options: [
+        { label: "按 feature 端到端切，叶子优先", verdict: "good",
+          why: "切片的定义没变：一次交付一个功能单元（逻辑 + 视图 + 测试）。范式迁移同理：State/Action/Reducer 与视图<strong>一起过界，逻辑不跨界</strong>。Tripadvisor 的叶到根就是「按 feature、按层级排序」，不是按层横扫——批处理效率是真的，但它优化错了目标：横扫让每个中间版本都处于全库半迁状态。" },
+        { label: "按层横扫，先统一抽 VM 层", verdict: "bad",
+          why: "层横扫等于无数切片同时半迁：每抽一个 ViewModel，它的视图就跨着新旧两个范式直到「下一波」——可能是半年后。跨界的逻辑调用是共存期 bug 的头号产地（第 5 课铁律的范式版），<strong>双栈税按界面数 × 共存时长计费</strong>。" },
+        { label: "Store 桥过渡，UI 后迁", verdict: "ok",
+          why: "可行的过渡态：旧 VC 持有 Store、按钮回调改成 send、视图随后再换——TCA 官方讨论里的成熟证词。但它是一座桥：<strong>登记桥清单、写明拆除条件</strong>（UI 迁完 + 旧回调删除），否则「先逻辑后 UI」会变成永久状态。" }
+      ],
+      source: { label: "TCA #1145：从叶子与新功能向内迁", url: "https://github.com/pointfreeco/swift-composable-architecture/discussions/1145" }
+    },
+    {
+      title: "翻译腔陷阱",
+      context: "第一批切片里，工程师把 800 行 SearchViewModel 一比一翻译：State 等于原 VM 全部属性，Action 等于原 VM 全部 20 个方法，层级照旧。TestStore 全绿，他提了合入。",
+      options: [
+        { label: "先锁行为，翻译中重新建模", verdict: "good",
+          why: "正确姿势分两层：翻译前给旧 VM 拍特征测试快照（第 5 课的网），翻译时按新范式<strong>重新域建模</strong>——State 拆值类型层级、一个方法拆多个细粒度 Action、副作用出 Reducer 进 Effect、共享行为上收父组件。Tripadvisor 的原话教训：照搬 MVVM-C 层级不是最优解，父子 Action 双向通信会爆炸。" },
+        { label: "一比一先合入，域建模排下个 PR", verdict: "ok",
+          why: "两步走自洽：翻译版跑 TestStore，行为被穷尽断言锁住，重构有网。但必须<strong>真排期</strong>——20 个 case 的 God Reducer 是翻译腔，不定型它就成新的事实源、后来者照着它长。写下重构票再合，不是「以后有空」。" },
+        { label: "把 VM 对象直接塞进 State", verdict: "bad",
+          why: "新范式外壳、旧范式内核：State 不再是值语义，快照与 diff 失效、观察退化为对象属性监听、导航状态化无从谈起。比翻译腔更糟——<strong>TCA 只剩 API 没有范式</strong>，后来的每个 feature 都会模仿这座假桥。" }
+      ],
+      source: { label: "Tripadvisor：层级照搬的教训", url: "https://medium.com/tripadvisor/the-evolution-of-native-engineering-at-tripadvisor-part-1-577cc0e36ec8" }
+    },
+    {
+      title: "学习曲线与交付压力",
+      context: "Q3 有大版本需求，占掉 70% 人力；团队 5 人，其中 2 人完整看过 TCA 教程。架构 champion 提议：借 Q3 的需求页面直接全员上 TCA，「边做边学最快」。",
+      options: [
+        { label: "排教育波，试点切片带教", verdict: "good",
+          why: "学习曲线是交付风险，按风险治理：Tripadvisor 把整个第一阶段花在教育（内部讲座、小号参照 App、概念映射文档、编码规范）之后才动生产代码。你的版本：<strong>Q3 需求页面留旧范式交付</strong>；2 个熟手 + 1 个新人在低风险叶子切片试点，TestStore 与 code review 就是教材，Q4 波次再扩。" },
+        { label: "两个熟手做 Q3 新 feature", verdict: "ok",
+          why: "「新 feature 默认新范式」的局部执行，可行。但要防知识孤岛：5 人团队 2 人懂等于 bus factor 2——<strong>pair 轮换</strong>、概念映射文档当周会教材。否则一年后团队里出现「TCA 两个人」，范式迁移变成新的组织孤岛。" },
+        { label: "全员边学边干大需求", verdict: "bad",
+          why: "把生产需求当练习场，缺陷率与工期双杀——TCA 学习曲线偏高是社区共识（评估者原话：learning curve was higher），<strong>学费应该付在试点里，不是付在 Q3 大版本上</strong>。多团队共用一个 App 的公司复盘过更狠的版本：全员被 SPM 锁在同一 TCA 版本，升级要全组织同步。" }
+      ],
+      source: { label: "TCA 三年复盘：组织摩擦", url: "https://rodschmidt.com/posts/composable-architecture-experience/" }
+    },
+    {
+      title: "十二个页面读同一份购物车",
+      context: "购物车状态被 12 个页面读写，现状是单例 + NotificationCenter 广播，时序问题月均 2 起。迁 TCA 后这块怎么设计，团队吵起来了。",
+      options: [
+        { label: "共享状态域，一处变更处处可见", verdict: "good",
+          why: "TCA 对状态管理的核心承诺：简单值类型管理状态、跨屏共享、<strong>一处变更、处处可见</strong>——共享状态工具就是单例 + 广播的正牌替代：状态是唯一事实源、观察替代事件、时序竞态从根上消失。12 个页面共享一份数据，恰是它的主场。" },
+        { label: "单例先包成 dependency 过渡", verdict: "ok",
+          why: "把现有单例包成 DependencyClient，feature 经 @Dependency 读写——「services 的 TCA 对应物是依赖层」是作者答疑原话，合法。但状态源仍在范式外，跨 feature 一致性与穷尽测试的收益打折。<strong>登记为过渡态，排期转共享状态</strong>。" },
+        { label: "Action 只做广播转发", verdict: "bad",
+          why: "在 TCA 里继续 NotificationCenter：Action 收到事件后原样广播，监听方各自改各自的 State——新范式外壳、旧范式内核。<strong>事件时序问题一处不少，还多了两层转发</strong>。范式迁移的产品是状态流的形状变了，不是 API 换了。" }
+      ],
+      source: { label: "TCA：状态共享的承诺", url: "https://github.com/pointfreeco/swift-composable-architecture" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。范式迁移的分数藏在选型与桥接的细节里。",
+  questions: [
+    {
+      q: "与框架迁移相比，范式迁移的分析重心是什么？",
+      options: [
+        "桥件装配的具体位置",
+        "状态流动与依赖方向",
+        "编译器与工具链版本",
+        "视图渲染层性能损耗"
+      ],
+      answer: 1,
+      why: "框架迁移的接缝是互操作桥，分析桥的位置与装配纪律；范式迁移语言与框架都可以不变，变的是<strong>谁拥有状态、事件怎么流、依赖朝谁指</strong>（§1）。桥件与性能当然也看，但它们不是重心。"
+    },
+    {
+      q: "Tripadvisor 弃 MVVM-C 的首要痛点是什么？",
+      options: [
+        "导航结构失控难推理",
+        "单元测试的数量太少",
+        "包体积超过了上限值",
+        "构建时间拖慢了发版"
+      ],
+      answer: 0,
+      why: "原文：coordinator 可以启动任何其他 coordinator，织成一张几乎无法文档化也无法推理的导航网；此外 coordinator 锁死 UIKit、事件重复、Combine 胶水（§2）。<strong>测试是收益侧，不是驱动侧</strong>。"
+    },
+    {
+      q: "既有 Services 层迁到 TCA 的推荐归宿是什么？",
+      options: [
+        "服务做成单页逻辑",
+        "服务做成全局单例",
+        "服务并入视图代码",
+        "服务做成依赖接口"
+      ],
+      answer: 3,
+      why: "作者答疑原话：「services」的 TCA 对应物是<strong>依赖层</strong>——每个 service 建成可用 @Dependency 注入的 client；reducer 按屏拆，跨 service 通信由 dependency 访问 dependency 天然解决（§4）。"
+    },
+    {
+      q: "评估新上 TCA 时，其 2.0 未发布应记入什么？",
+      options: [
+        "视为放弃选型的理由",
+        "当作社区舆论的噪音",
+        "记入风险登记册条目",
+        "作为培训计划的附录"
+      ],
+      answer: 2,
+      why: "选第三方架构等于你的架构有了上游：<strong>上游路线图是新型风险条目</strong>（概率/影响/缓解照写），Point-Free 的 SwiftPM traits 软硬弃用开关就是缓解措施本身（§4）。既不是放弃理由，也不是噪音。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 8 课 · 终课：移植清单与你的团队设计草稿</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 8 课 · 终课 · 约 25 分钟</span>
+  <h1>终课：移植清单与你的团队设计草稿</h1>
+  <p class="lede">这是课程的交付物。第一部分：全部原则按<strong>可搬性分级</strong>（直接可搬 / 需适配 / 环境绑定）；第二部分：一份<strong>你的多 Agent 团队设计草稿</strong>——不是转述 gstack，而是把它的原则换成你的产品形态。本课可以当手册反复回查。</p>
+
+  <h2>一、核心命题（全课程的公式）</h2>
+  <blockquote><strong>可信任 = 角色分工 × 环环相扣 × 证据留痕</strong>——全部是组织设计，不是模型能力。三个支柱：证据文化（第 3 课）、度量文化（第 4 课/A）、安全护栏（第 7 课）。</blockquote>
+
+  <h2>二、移植清单（按可搬性分级）</h2>
+
+  <h3>① 直接可搬——写进你的团队规则，不需要任何特定工具</h3>
+  <table>
+    <tr><th>原则</th><th>出处</th><th>落地形态</th></tr>
+    <tr><td>角色按<strong>决策类型</strong>切，不按任务类型</td><td>L5</td><td>决策权矩阵：产品/超限花费/对外发布/破坏性操作 → 永远是人；其余下放并记录</td></tr>
+    <tr><td>每角色唯一职责 + 明确产出物 + 明确下一站</td><td>L1–L2</td><td>角色卡：读什么 / 写什么 / 什么算完成</td></tr>
+    <tr><td>产出物交接，不靠对话</td><td>L2</td><td>流水线七步的每步"输入/产出"表</td></tr>
+    <tr><td>阻断地板：只有"炸测试/炸生产/丢数据/泄密"能拦住流程</td><td>L2</td><td>评审提示词里的地板句 + 不得降级的三个类别</td></tr>
+    <tr><td>两轮上限，且<strong>上限不批准任何东西</strong></td><td>L2</td><td>收敛规则按 PR 累计；open blocker 如实上报</td></tr>
+    <tr><td><code>NO FINDINGS</code> 是光荣的干净结果</td><td>L2</td><td>评审提示词里的反表演条款</td></tr>
+    <tr><td>声明绑定对象；答不上"对哪个产物成立"的声明按不存在处理</td><td>L3</td><td>报告里的 pin/tree/运行 id 字段</td></tr>
+    <tr><td><code>Unverified:</code> 行——诚实标注验证边界；缺失只追问不拒绝</td><td>L3</td><td>每个 agent 报告的固定收尾行</td></tr>
+    <tr><td>失败关闭：读不懂的证据 = unknown = 不通过</td><td>L3</td><td>校验器不猜、不宽容</td></tr>
+    <tr><td>证据自动过期：对象变了，证据要么升级要么作废</td><td>L3</td><td>carry 规则的等价物</td></tr>
+    <tr><td>文件即接口，每份共享文件唯一写者；摘要（易变）与日志（不可变）分离</td><td>L5</td><td>DIGEST/NOTES 分离；终稿式报告（含 Cost、Lesson 栏）</td></tr>
+    <tr><td>契约 = 参数填一次 + 规则指针化 + owner 原话带日期 + 永不重编号</td><td>L5</td><td>你的 TEAM.md 模板（见下）</td></tr>
+    <tr><td>单通道 + 单 committer + 新成员必经管理者创建</td><td>L5</td><td>跨 agent 通信只经控制器；孤儿从交接缝隙出生</td></tr>
+    <tr><td>只在四类事上停下：新范围 / 冲突 / 缺权限 / 需人拍板；回来必须带选项及成本</td><td>L5</td><td>lane 的停止触发器；"要不要继续"的默认答案是继续</td></tr>
+    <tr><td>区分"完成"与"落地"；度量滞留时长</td><td>L6</td><td>队列阈值（如 &gt;6 完成或 &gt;24h 必须先清）</td></tr>
+    <tr><td>不重跑成绿；重跑至多一次、同树、记账</td><td>L6</td><td>flaky 台账</td></tr>
+    <tr><td>无孤儿工作：永不归档持开放工作线的成员；时钟（所有等待句柄）跟着工作走；触发器写在 issue 不写在笔记</td><td>L6</td><td>交接 checklist + 失败关闭的归档检查</td></tr>
+    <tr><td>关闭只有三种理由：landed / superseded / dropped（先写复盘再搁置）</td><td>L2/L6</td><td>工作项生命周期规则</td></tr>
+    <tr><td>收尾再开工：积压超阈值先清存量</td><td>L6</td><td>新活的闸门 = 队列状态</td></tr>
+    <tr><td>文件所有权冲突在<strong>启动时</strong>拒绝（出生前杀死）</td><td>L7</td><td>成对 planned-path 检查</td></tr>
+    <tr><td>裸请求对照组永远在场；在裸模型会失败的任务上测；先测"跑没跑"再测"好不好"</td><td>L4/A</td><td>eval 三臂；exposure 字段</td></tr>
+    <tr><td>决策先行、预注册冻结、MDD 诚实、盲化、裁判用人工标注校验、零可证明</td><td>A</td><td>你的预注册模板（六节）</td></tr>
+  </table>
+
+  <h3>② 需要适配——原则成立，实现要换</h3>
+  <ul>
+    <li><strong>READY 契约 / merge train / stamp-at-merge</strong>：绑定 git+PR 工作流。没有 PR 流就降级为"批量验证 + 单一发布出口 + expected-head 语义"。</li>
+    <li><strong>hook 强制</strong>：依赖宿主的 hook 能力（Claude Code 的 hooks、OpenCode 的权限系统）。没有 hook 就用"两步确认"流程替代——但要记住评测结论：<strong>不推一把，技能经常不跑</strong>。</li>
+    <li><strong>花费上限</strong>：依赖可读取的计费接口。读不到就退化为轮数/时长上限（geva-573 的 $3 会话预留模式同样成立）。</li>
+    <li><strong>回滚演习 / bundle 打包</strong>：绑定"有主干可回滚"的形态。你的系统若是发任务不是发代码，等价物是"发布快照 + 30 分钟内可回退"。</li>
+    <li><strong>敌对打分环境</strong>：任何 agent 能写文件的场景都适用——评分器读 agent 碰过的任何状态时，都假定 agent 可以在其中埋雷。</li>
+  </ul>
+
+  <h3>③ 环境绑定——先不搬，需要时再学</h3>
+  <ul>
+    <li>Capy 专属的 crew 线程、drive 挂载、merge train 的 stamp 协议细节。</li>
+    <li>Aside 浏览器、iOS 桥、gbrain 记忆同步。</li>
+    <li>gstack 自己的 `.gstack/ship-policy.json` 字段级协议（除非你的仓库也用 git+PR 流水线，那时它是现成蓝图）。</li>
+  </ul>
+
+  <h2>三、你的团队设计草稿（填空即用）</h2>
+  <p>下面是一份骨架，方括号处是你的填空。它刻意只有<strong>第一周需要的最小件</strong>——缺的都是等你第一次真实痛过再补的。</p>
+  <pre><code># TEAM.md —— [你的团队名] 的契约
+
+## 角色（决策权矩阵）
+| 决策类型 | 谁拍板 | 记录在哪 |
+|---|---|---|
+| 产品方向 / 行为改变 | [人] | [决策日志 + 原话 + 日期] |
+| 单次花费 ≤ [$X] | controller 自动 | 台账 |
+| 花费 &gt; 上限 / 对外发布 / 删除数据 | [人] | 同上 |
+| 其余一切 | [controller 角色] | 同上 |
+
+## 流水线（产出物交接表）
+| 步 | 角色 | 输入 | 产出物 |
+|---|---|---|---|
+| Think | [质疑者] | 一句话需求 | 设计文档 |
+| Plan | [评审组] | 设计文档 | 修订计划 + 留给人的品味决策 |
+| Build | [执行者] | 计划 | 代码 + 检查结果 |
+| Review | [评审员] | diff | blocker/should/nit 清单 |
+| Test | [QA] | 计划中的测试计划 | 复现→修复→回归证据 |
+| Ship | [发布者] | 全部前序证据 | 自带证据的交付物 |
+| Reflect | 每周 | 全部记录 | 复盘 + 规则修订 |
+
+## 硬规则（每条一行 + 指向你的规则"家"）
+1. 评审地板：只有[炸测试/炸生产/丢数据/泄密]阻断；其余 note。
+2. 两轮上限；上限不批准任何东西。
+3. 每份报告收尾：Unverified: 行（缺失只追问）。
+4. 声明绑定对象（对哪个产物成立）。
+5. 跨成员通信只经 [controller]；每个共享资源唯一写者。
+6. 新成员必经 [controller] 创建并登记。
+7. 停下只因四类事：新范围 / 冲突 / 缺权限 / 需人拍板；带回每个选项及成本。
+8. 完成但未落地 &gt; [6] 个或最老 &gt; [24h]：本轮先清队列。
+9. 重跑至多一次、同对象、记账；第二次是真失败。
+10. 永不归档持开放工作线的成员；交接移交所有等待句柄并确认。
+11. 启动前成对检查文件所有权，重叠即拒绝。
+
+## 安全边界
+- 每成员双上限：[$X] 花费 + [T] 时长；停止原因必须入档；未知按最贵计价。
+- 权限白名单到路径级；显式封 [merge/push/网络/删除]；加一项都是显式决定。
+- 唯一 [发布/合并] 出口。
+
+## 评测循环（第一份预注册）
+- 问题：[某个"理应有用"的设置] 比裸提示好多少？
+- Decisions：区间&gt;0 → 上生产写进手册；否则 → 砍掉。
+- 三臂：裸提示 / 新设置 / 等长安慰剂。配对、播种、盲化。
+- 任务：[20] 个已知失败案例（先做准入检查）。
+- 主指标：[对答案的指标优先]。停止规则与上限：[$Y]。</code></pre>
+
+  <h2>四、反模式清单（看到就警惕）</h2>
+  <ul>
+    <li><strong>用更强的模型替代流程</strong>——阴性结果已证伪。</li>
+    <li><strong>多加一层流程"求个安心"</strong>——每层流程要拿数据赎身（/cso 之死）。</li>
+    <li><strong>绿色页面当完成</strong>——完成 ≠ 落地，滞留是头号敌人。</li>
+    <li><strong>重跑到变绿</strong>——一次、同树、记账，否则是假绿。</li>
+    <li><strong>评审没有地板</strong>——评审员会变成话痨，流程死在 nit 上。</li>
+    <li><strong>peer-to-peer 通信</strong>——状态散落，没人能回答"现在到底在干什么"。</li>
+    <li><strong>归档还在干活的成员</strong>——孤儿工作的唯一出生地。</li>
+    <li><strong>在裸模型能解的任务上测试</strong>——测不出任何东西的实验还烧钱。</li>
+    <li><strong>没跑就记功</strong>——exposure 优先于效果。</li>
+    <li><strong>报告是聊天流</strong>——报告必须终稿化、可审计、含 Cost 和 Lesson。</li>
+  </ul>
+
+  <h2>五、第一周路线</h2>
+  <ol>
+    <li><strong>Day 1</strong>：选宿主（你有 OpenCode——它就在 gstack 的实验级支持列表里）；建 git 仓库；试 <code>git worktree</code> 开两棵树。</li>
+    <li><strong>Day 2</strong>：填上面的 TEAM.md 草稿（角色 + 流水线 + 规则 1–5）。</li>
+    <li><strong>Day 3</strong>：补安全边界 + 四类停止触发器；给两个 agent 各开一棵 worktree 跑一个玩具任务，文件所有权不重叠。</li>
+    <li><strong>Day 4</strong>：写你的第一份预注册（三臂、20 任务、对答案指标）；干跑。</li>
+    <li><strong>Day 5</strong>：跑完第一次对比测试，把"We learned X"写进 TEAM.md 的规则区。</li>
+  </ol>
+
+  <h2>六、全课程一分钟复述（每课一句）</h2>
+  <ol class="takeaways">
+    <li><strong>L1</strong>：信任是流程的产物：角色分工 × 环环相扣 × 证据留痕。</li>
+    <li><strong>L2</strong>：冲刺是流水线，角色靠产出物交接；评审是门卫不是话痨；流水线不是单行道，但每次回头都要便宜、有界、有记录。</li>
+    <li><strong>L3</strong>：声明绑定对象，绑不上不算数；Unverified 行把盲区变成数据；一切校验失败关闭。</li>
+    <li><strong>L4</strong>：评测问题是"比起没有它好多少"；输的公开、输的删除；技能不跑等于没有。</li>
+    <li><strong>选修A</strong>：决策先行、预注册冻结、三臂配对、盲化、MDD 诚实、零可证明。</li>
+    <li><strong>L5</strong>：按决策类型切角色；文件即接口；契约 = 参数 + 指针 + 带日期的原话；一切经由控制器。</li>
+    <li><strong>L6</strong>：滞留是头号敌人：完成 ≠ 落地；不重跑成绿；无孤儿工作；收尾再开工。</li>
+    <li><strong>L7</strong>：本地编队四条硬边界：路径级白名单、双上限、单出口合并、崩溃可结算。</li>
+    <li><strong>L8</strong>：先搬①级原则，②级适配，③级缓买；第一周最小件跑起来，其余等第一次真实痛过再补。</li>
+  </ol>
+
+  <h2>七、完课测验</h2>
+  <div id="quiz"></div>
+
+  <h2>后续资源</h2>
+  <ul>
+    <li><a href="https://github.com/garrytan/gstack/blob/main/docs/skills.md">docs/skills.md</a>——全部技能的逐个深讲（你实现某个角色卡时回来查）。</li>
+    <li><a href="https://github.com/garrytan/gstack/blob/main/captain/templates/CREW.md">CREW.md 模板</a> 与 <a href="https://github.com/garrytan/gstack/blob/main/captain/templates/report.md">报告模板</a>——契约与报告的官方实物。</li>
+    <li><a href="https://github.com/garrytan/gstack-evals">gstack-evals</a>——评测方法论与全部胜负记录。</li>
+    <li>本工作区 <code>gstack/RESOURCES.md</code>——全部一手来源带日期。</li>
+  </ul>
+
+  <div class="callout">
+    <p><strong>🎓 课程完结，但学习没完。</strong>两个后续选项：① 把草稿变成真仓库——我可以陪你在 E:\ai-teach-me 旁边搭出 TEAM.md 骨架和第一次双人 worktree 实验；② 每当你被某个具体问题卡住（评审失控、队列堆积、某个"理应有用"的东西存疑），回来对着反模式清单找我。你的下一个动作是什么？</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 8 课 / 完 · 查阅于 2026-12-04</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '全课程的核心公式是：',
+    options: ['可信任 = 更强的模型 + 更多测试', '可信任 = 角色分工 × 环环相扣 × 证据留痕', '可信任 = 人工复核一切产出', '可信任 = 单个大 agent 完成所有事'],
+    answer: 1,
+    explain: '三样全部是组织设计，不是模型能力——阴性结果（100 bug：58 vs 61）证明换模型不涨修复率。三个支柱：证据、度量、护栏。'
+  },
+  {
+    q: '下列哪条属于"直接可搬"级（写进任何团队规则都不需要特定工具）？',
+    options: ['merge train 的 stamp 协议', 'Unverified 行 + 失败关闭 + 四类停止触发器', 'Capy crew 线程', 'Aside 浏览器集成'],
+    answer: 1,
+    explain: '②级需适配的是 READY/train/stamp（绑 git+PR 流）、hook 强制（绑宿主能力）、花费上限（绑计费接口）；③级环境绑定的是 Capy drive、Aside、gbrain。Unverified 行、失败关闭、停止触发器是纯流程，任何 harness 甚至人类团队都能用。'
+  },
+  {
+    q: '你的 TEAM.md 中，规则和参数的正确写法是：',
+    options: ['规则全文抄进 TEAM.md 并加密', '参数填一次；每条规则一行并指向它的"家"；owner 的标准批准必须带日期与原话；永不重新编号', '规则每周重新编号保持整洁', '只写规则不写参数'],
+    answer: 1,
+    explain: '指针优于复制（"只存在于编队文件里的规则是上游缺口"）；原话+日期才构成 lane 可引用的标准批准；规则号是通信协议的一部分，改号等于改协议。<a href="https://github.com/garrytan/gstack/blob/main/captain/templates/CREW.md">CREW.md 模板</a>'
+  },
+  {
+    q: '第一次对比测试选任务时，正确的准入标准是：',
+    options: ['选最简单的任务保证都能通过', '选裸模型会失败的任务（先跑准入检查，裸模型全对就换更难的）', '任务越难越好，不看裸模型表现', '随机选就好'],
+    answer: 1,
+    explain: '"Test an add-on on tasks the plain model fails." geva-573 的准入检查要求对照组"中段"（58%）：地板效应（全对）和天花板效应（全错）都测不出任何差异。geva-573 自己也踩过：88% 天花板的 easy set 只有 6/50 任务能区分臂。<a href="https://github.com/garrytan/gstack-evals">gstack-evals</a>'
+  },
+  {
+    q: '第一周路线里"其余等第一次真实痛过再补"针对的是：',
+    options: ['安全边界（第一天就要最严格）', '角色和流水线（Day 2 就写死）', '完备的规则与机制——设计草稿只含第一周最小件，规则库随真实问题生长，避免从没跑过的系统背着一千条规则', '评测循环（永远不补）'],
+    answer: 2,
+    explain: 'gstack 自己就是这么长的：24 条 CREW 规则每条都对应一个真实事故（220 个烂尾 PR、8 小时换 4 个线程的 draft、220k 命令回放……）。规则是事故的结晶，不是预先的设计。先跑最小件，用真实痛点决定下一条规则。'
+  }
+]);
+</script>
+</body>
+</html>

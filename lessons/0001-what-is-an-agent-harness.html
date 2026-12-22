@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课 · 什么是 Agent Harness？为什么"万物皆插件"</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 第 1 课 · 约 12 分钟</span>
+  <h1>什么是 Agent Harness？——为什么"万物皆插件"</h1>
+  <p class="lede">本课建立整个课程的概念地基。学完你应当能向别人讲清楚：模型和 harness 的分工、dsh 如何用"插件"统一一切能力、一次运行是如何合成的。</p>
+
+  <h2>一、模型是大脑，Harness 是身体</h2>
+  <p>你直接调用 DeepSeek API 时，得到的是<strong>一问一答的文本</strong>。模型不会自己去读写文件、不会记住上一次的对话、也不会在删库之前征求你的同意。这些"身体机能"——<span class="term">工具执行</span>、<span class="term">上下文管理</span>、<span class="term">权限审批</span>、<span class="term">会话持久化</span>、<span class="term">多步循环驱动</span>——就是 <span class="term">agent harness（智能体框架）</span>的职责（见<a href="../reference/glossary.html#harness">术语表</a>）。</p>
+  <p><strong>DeepSeek Harness（<code>dsh</code>）</strong>是 DeepSeek 官方开源的 agent harness：MIT 协议、TypeScript 编写、<code>npx @deepseek-ai/dsh web</code> 一条命令即可在 <code>127.0.0.1:3080</code> 启动 Web UI。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/README.zh.md">[README.zh.md]</a></p>
+  <blockquote>"同一个大脑，换不同的身体，能力边界完全不同。"——这也是你第四个学习目标（框架对比）的核心视角：比较 Claude Code、OpenCode 与 dsh，本质是在比较几具不同的"身体"如何组织这些机能。</blockquote>
+
+  <h2>二、万物皆插件：没有需要打补丁的特权核心</h2>
+  <p>传统框架通常长成"写死的核心 + 少量扩展点"：想改循环逻辑就得 fork 仓库或者给核心打补丁。dsh 的主张更激进——</p>
+  <blockquote><strong>模型适配器、工具注册表、会话日志、agent 循环本身，都是插件。</strong>没有需要打补丁的特权核心：你扩展 dsh 的方式，就是把一个插件挂载到其他插件旁边。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md">[架构文档 · Cordis 一节]</a></blockquote>
+  <p>支撑这个主张的是两条机制：</p>
+  <ul>
+    <li><strong>服务按 <code>ctx</code> 键寻址</strong>：插件之间不 import 具体实现，而是从共享上下文按稳定键（如 <code>ctx.tools</code>、<code>ctx.llm</code>）找服务。所以"换一个实现"就等于"换整个产品的行为"。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Cordis Primer]</a></li>
+    <li><strong>注册皆可逆效果</strong>：插件注册的提示词段、工具 schema、适配器、事件监听器，卸载/热重载时都会按逆序自动回退（unwind）。挂上即用，卸下即退，不留残渣。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Cordis Primer]</a></li>
+  </ul>
+  <p>底层的这套插件机制叫 <span class="term">Cordis</span>，下一课专门讲它。</p>
+
+  <h2>三、一次运行 = 一棵合成出来的插件树</h2>
+  <p>启动 <code>dsh</code> 时并不是"加载一个大程序"，而是<strong>按层合成一棵插件树</strong>：</p>
+  <table>
+    <tr><th>概念</th><th>是什么</th><th>例子</th></tr>
+    <tr><td><a href="../reference/glossary.html#profile">Profile</a></td><td>命名的组合模板：列出叠加哪些 bundle、用什么 patch</td><td><code>web</code> / <code>headless</code> / <code>sdk</code> / <code>sdk-minimal</code> / <code>acp</code></td></tr>
+    <tr><td><a href="../reference/glossary.html#bundle">Bundle</a></td><td>插件配置行 + 代码的分发格式</td><td><code>dsh-base</code>（多数 profile 的公共第一层：模型适配器、工具、持久化、沙箱与审批策略…）</td></tr>
+    <tr><td><a href="../reference/glossary.html#patch">Patch</a></td><td>按行 id 替换或插入配置</td><td>分层依次生效：bundle → profile patch → home patch → <code>--patch</code></td></tr>
+  </table>
+  <p>有一条命令能让这棵树在你机器上"现形"——这是本课最重要的可操作知识点：</p>
+  <pre><code>dsh --profile web --dump-config</code></pre>
+  <p>它打印的<strong>任何一行</strong>都可以被你自己的 patch 替换。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#profiles-and-bundles">[架构文档 · Profiles and bundles]</a></p>
+
+  <h2>四、核心子系统地图</h2>
+  <p>构成 dsh 的核心插件各自"认领"一个 <code>ctx</code> 键。这张表会贯穿整个课程：</p>
+  <table>
+    <tr><th>包</th><th>职责</th><th>ctx 键</th></tr>
+    <tr><td><code>core/session</code></td><td>append-only 的会话事件日志（"模型可见 = 已入日志"）</td><td><code>ctx.sessions</code></td></tr>
+    <tr><td><code>core/system-prompt</code></td><td>提示词分段与工具 schema 组装</td><td><code>ctx.systemPrompt</code></td></tr>
+    <tr><td><code>core/tools</code></td><td>带作用域的工具注册表与守卫执行管线</td><td><code>ctx.tools</code></td></tr>
+    <tr><td><code>core/agent</code></td><td>Agent 接口、live 注册表与 <code>agent/*</code> 事件</td><td><code>ctx.agents</code></td></tr>
+    <tr><td><code>core/agent-loop</code></td><td>该接口的默认驱动（agent 循环本身）</td><td><code>ctx.agentLoop</code></td></tr>
+    <tr><td><code>llm/llm</code></td><td>消息与流词汇表 + 模型适配器接缝</td><td><code>ctx.llm</code></td></tr>
+  </table>
+  <p class="cite">表源：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#core-packages">架构文档 · Core packages</a>。注意：agent 循环也在表里——它不是特权核心，而是挂在 <code>ctx.agentLoop</code> 上的一个可替换实现。</p>
+
+  <h2>五、一分钟复述</h2>
+  <p>先把这三个句子说给自己听（这是本课真正的"收获"）：</p>
+  <ol class="takeaways">
+    <li>模型是大脑，harness 是身体；dsh 是 DeepSeek 开源的那具身体。</li>
+    <li>dsh 没有特权核心：一切能力（包括循环本身）都是插件，挂上即用、卸下即退。</li>
+    <li>一次运行 = profile 按 bundle 顺序 + patch 分层合成的一棵插件树；<code>--dump-config</code> 能让它现形。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读一遍官方<strong>《架构文档》中文版</strong>（约 15 分钟）。刚学完本课，你会发现里面大量术语已经眼熟——这就是"知识先于阅读"的效果：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md">docs/architecture.zh.md</a>。读不懂的地方记下来，直接在对话里问我。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：任何术语不懂、想看某段源码、或者想聊"这和我用过的 XX 框架有什么不同"，直接在对话里问我，不用攒着。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><a href="0002-cordis-in-five-ideas.html"><strong>第 2 课 · Cordis 的五个核心概念</strong></a>：Service、ctx 键、inject、五种事件派发模式（emit / waterfall / parallel / serial / bail）、可逆效果。这是读懂一切 dsh 源码的钥匙。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../reference/glossary.html">术语表</a> · <a href="0002-cordis-in-five-ideas.html">第 2 课 →</a></span>
+    <span>第 1 课 / 理论篇 · 查阅于 2026-12-01</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '在 dsh 架构中，"模型适配器（model adapter）"本质上是：',
+    options: ['可替换的普通插件', '不可改的特权核心', '需付费的外部服务', '编译期的宏展开层'],
+    answer: 0,
+    explain: '模型适配器是注册在 <code>ctx.llm</code> 上的插件，把统一的"消息与流词汇表"翻译到具体厂商协议。想加一家新模型厂商，就是注册一个适配器——不需要改循环代码。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#core-packages">架构文档 · Core packages</a>'
+  },
+  {
+    q: '插件被卸载或热重载时，它注册的工具与监听器会发生什么？',
+    options: ['留在系统里继续生效', '靠垃圾回收慢慢清除', '作为可逆效果被回退', '需要手动逐个去注销'],
+    answer: 2,
+    explain: '"注册皆可逆效果"：通过 <code>ctx.effect()</code> / <code>ctx.on()</code> 安装的东西都附带清理函数，插件卸载时按注册逆序自动 unwind。这是 dsh 能安全热重载的基础。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis Primer</a>'
+  },
+  {
+    q: '想让 dsh 接入一家新的模型厂商，正确的做法是：',
+    options: ['修改 agent-loop 源码', '在 ctx.llm 上注册适配器', 'fork 仓库后整体重写', '给模型做个本地代理'],
+    answer: 1,
+    explain: '扩展行为永远挂到文档化的扩展点上，而不是改核心："Add a model provider → register its adapter on <code>ctx.llm</code>"。dsh 没有特权核心，改 <code>agent-loop</code> 反而是最重的方案。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#where-new-behavior-goes">架构文档 · Where new behavior goes</a>'
+  },
+  {
+    q: '会话日志（session log）在 dsh 中扮演的角色是：',
+    options: ['仅用于调试的临时缓存', '保存用户设置的地方', '可选的统计分析后端', '模型上下文唯一来源'],
+    answer: 3,
+    explain: '原则是"模型可见 = 已入日志"：每个模型请求都必须能从日志重建，模型看到的新输入必须先成为会话事件。持久化、fork、恢复、转写、遥测全部从这份 append-only 日志派生。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#session-log">架构文档 · Session log</a>'
+  },
+  {
+    q: 'dsh 敢说"没有需要打补丁的特权核心"，是因为：',
+    options: ['它是闭源的商业产品', '一切能力皆为可换插件', '它只靠配置文件来运行', '它并没有用户界面层'],
+    answer: 1,
+    explain: '模型适配器、工具注册表、会话日志、agent 循环本身都是插件，服务之间按 <code>ctx</code> 键寻址而非 import 具体实现，所以任何一层都能被 patch 或新插件替换。dsh 实际是 MIT 开源。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#cordis">架构文档 · Cordis 一节</a>'
+  }
+]);
+</script>
+</body>
+</html>

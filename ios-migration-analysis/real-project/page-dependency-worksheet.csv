@@ -1,0 +1,5 @@
+页面ID,所属旅程,页面名称,截图文件名,触发路径(如何到达该页),实现形态(壳原生/自建fw/共用plugin/legacyfw),API依赖(method+path+用途),本地存储(key/表/UserDefaults),SDK调用,埋点事件,业务重要性(P0/P1/P2),复杂度(1-5),网关月调用量(佐证),复杂度备注,迁移策略,状态,工程锚点(表行/切片号),Owner,采集人,采集日期,后端review补充(异步回调/推送/定时任务/网关能力/数据迁移),备注
+J1-P1,1 登录与账号,手机号登录页,shots/1-手机号登录页.png,冷启动->未登录->登录Tab,自建fw,"POST /v2/auth/token 换登录态; POST /v2/auth/refresh 续期",Keychain: session_token/refresh_token,LoginBridge,login_result,P0,4,184000,双token过渡+第三方绑定分支,插件化改造,迁移中,表B Account·批2,@李四,示例,2027-06-30,双token过渡期策略见风险登记册,示例行——换真时按此粒度逐页填写
+J5-P5,5 下单与支付,支付结果页,shots/5-支付结果页.png,订单确认->支付授权->跳转,自建fw,"GET /v2/pay/result 支付结果轮询",DB: pending_orders(迁移双写),PaymentCore,pay_result,P0,5,96000,轮询+回调双通道+异常兜底,切片迁移,迁移中,表D Checkout×表B OrderFlow·同一片,@张三,示例,2027-06-30,支付回调双通道(服务端推送+客户端轮询)——抓包只能抓到轮询侧,示例行——展示后端review补充列的用法
+,,,,,,,,,,,,,,,,,,,,,,
+填写说明:一行一页;截图与抓包同一次点击里采完不要事后补;API依赖列需经抓包×代码扫描×网关日志三方对账;后端review补充列登记抓包抓不到的五类盲区;网关月调用量用于佐证重要性分级与退役决策

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICM 速查表 · 文件夹结构即 Agent 架构</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">参考文档 · 打印友好</span>
+  <h1>ICM 速查表</h1>
+  <p class="lede">Interpretable Context Methodology（Van Clief &amp; McDermott，<a href="https://arxiv.org/abs/2603.16021">arXiv:2603.16021</a>，MIT）。配套课程：<a href="../lessons/0001-icm-folder-structure-as-agent-architecture.html">ICM 第 1 课 · 文件夹结构即 Agent 架构</a>。来源：<a href="https://github.com/RinDig/Interpretable-Context-Methodology">方法论仓库</a> 与 <a href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md">icm-architect SKILL.md</a>。</p>
+
+  <h2>一句话</h2>
+  <p><strong>你不需要多 Agent 框架——你需要一个在正确时刻读正确文件的 Agent。</strong>编号文件夹管顺序，层级管作用域，Markdown 管状态，文件夹交接管协作。</p>
+
+  <h2>三个原语</h2>
+  <table>
+    <tr><th>原语</th><th>是什么</th></tr>
+    <tr><td>Sequence 序列</td><td>编号文件夹，每步 <code>output/</code> = 下一步 input</td></tr>
+    <tr><td>Shelf 架子</td><td>同形状文件的文件夹，每个从同一模板复制</td></tr>
+    <tr><td>Catalog 目录簿</td><td>只指路不存内容的小文件（AGENTS.md / CONTEXT.md / 生成索引）</td></tr>
+  </table>
+  <p>五种形态（原语之上的配方，可嵌套）：<strong>Pipeline</strong> 流水线 · <strong>Record library</strong> 记录库 · <strong>Knowledge bundle</strong> 知识束 · <strong>Context map</strong> 组织地图 · <strong>System map</strong> 系统地图。</p>
+
+  <h2>五层上下文（逐层向下读，够用即停）</h2>
+  <table>
+    <tr><th>层</th><th>文件</th><th>回答</th><th>何时读</th></tr>
+    <tr><td>0</td><td><code>AGENTS.md</code></td><td>我在哪</td><td>始终（~800 tok）</td></tr>
+    <tr><td>1</td><td>根 <code>CONTEXT.md</code></td><td>我去哪</td><td>进入时（~300 tok）</td></tr>
+    <tr><td>2</td><td>阶段 <code>CONTEXT.md</code>（合同）</td><td>我做什么</td><td>每任务（~200–500 tok）</td></tr>
+    <tr><td>3</td><td>references / <code>_config/</code>（工厂）</td><td>什么规则约束我</td><td>按合同选择</td></tr>
+    <tr><td>4</td><td>output / 本次素材（产品）</td><td>我在处理什么</td><td>按合同选择</td></tr>
+  </table>
+  <p>记忆口诀：<strong>Layer 3 = 工厂（内化为约束），Layer 4 = 产品（当作输入加工）</strong>。单阶段总上下文目标：约 8,000 token 以内。</p>
+
+  <h2>阶段合同模板</h2>
+  <pre><code>## Inputs   精确到"哪个文件的哪个 section"，分 working（本次）与 reference（每次）
+## Process  编号步骤；写命令的步骤直接写命令
+## Outputs  产物、位置、格式
+## Check    人 / 脚本 / 小模型；非人检查写 check.md，首行 pass 或 fail: 原因 → fail 就停
+</code></pre>
+
+  <h2>十条不变量（SKILL.md 版，压缩）</h2>
+  <ol>
+    <li>一个文件夹一件事，用途写在自己里面</li>
+    <li>小而稳的入口文件（AGENTS.md ≤ ~60 行，只路由不存内容）</li>
+    <li>编号即顺序（<code>01_</code>, <code>02_</code>…）</li>
+    <li>每个工作文件夹都有合同（CONTEXT.md）</li>
+    <li>工厂与产品分开存放（跨次稳定 vs 每次都新）</li>
+    <li>每步终有检查点（fail 停下；停就是设计目的）</li>
+    <li>只加载本步所需（≈8k token；预防胜于压缩）</li>
+    <li>纯文本 + 可链接 + 可查询（Markdown+YAML frontmatter；一事实一家；链接优于拷贝）</li>
+    <li>状态在盘上；生成索引由脚本重建，不手编</li>
+    <li>按模板复制实例化（<code>_templates/</code>、<code>_tools/</code>）</li>
+  </ol>
+
+  <h2>Walk Test 清单（失忆测试）</h2>
+  <ul>
+    <li>☐ 入口文件 + 最多两次读取 → 能答"我在哪、这任务去哪"</li>
+    <li>☐ 任一合同写明：精确输入路径 / 工作 / 输出 / 检查</li>
+    <li>☐ 只看磁盘（含 check.md）能报出系统状态</li>
+    <li>☐ 指路文件没夹带内容（内容在架子上，留指针）</li>
+    <li>☐ 没有事实存在两处（选一个家，另一处改成链接）</li>
+    <li>☐ 所有链接与合同输入路径都能解析</li>
+    <li>☐ 单合同 + 输入 ≈ 8,000 token 内</li>
+    <li>☐ 每处被破坏的不变量都在原地写明原因</li>
+  </ul>
+  <p>不通过时：改结构（搬/拆文件），不是写更多解释。</p>
+
+  <h2>Restructure 的五角色分类</h2>
+  <table>
+    <tr><th>角色</th><th>去向</th></tr>
+    <tr><td>Catalog 指路</td><td>并入/变成 AGENTS.md 与索引</td></tr>
+    <tr><td>Contract 合同</td><td>变成某处 CONTEXT.md</td></tr>
+    <tr><td>Factory 工厂</td><td><code>_shared/</code></td></tr>
+    <tr><td>Product 产品</td><td>某阶段的 output/ 或记录文件夹</td></tr>
+    <tr><td>Dead 死物</td><td>提议 <code>_archive/</code>，永不直接删；先查谁引用它</td></tr>
+  </table>
+  <p>搬移铁律：先盘点 → 找 referrer → 提议并获批准 → <strong>先复制、验证、后删除</strong>（注意 Windows/macOS 大小写不敏感的同名覆盖陷阱）。</p>
+
+  <h2>边界（ICM 认输线）</h2>
+  <ul>
+    <li>✗ 实时多 Agent 紧协作（需消息传递）</li>
+    <li>✗ 高并发多用户（需队列与状态隔离）</li>
+    <li>✗ 自动化中途分支（写脚本就变成框架本身）</li>
+    <li>✓ 串行、每步人审、可重复的知识工作</li>
+  </ul>
+
+  <h2>过度结构化护栏（阶梯）</h2>
+  <p>对话 → 存一条提示词/skill → 文件夹 + 一个 Agent。<strong>只有下一级台阶真的自动化且在重复时才升级。</strong>做过两次的事不配拥有工作区。</p>
+
+  <h2>与 dsh / MCP 的位置关系</h2>
+  <ul>
+    <li>dsh：编排住代码（插件、事件、ctx 键、patch 层）→ 擅长复杂并发系统</li>
+    <li>ICM：编排住文件系统 → 擅长串行人在环流程</li>
+    <li>MCP：管 Agent↔外部工具接入；ICM：管多阶段上下文投递 → 互补</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>参考手册 0003 · 迁移评估报告模板</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>参考手册 · <a href="0001-migration-analysis-map.html">方法地图</a> · <a href="0002-inventory-commands.html">盘点命令手册</a> · <a href="../lessons/0008-capstone-assessment-report.html">第 8 课</a></span>
+  <span>填完即交付</span>
+</header>
+
+<h1>迁移评估报告模板</h1>
+<p class="subtitle">三份交付物 + 管理层摘要的成稿骨架。每节含填写提示与「填好的标准」——达不到标准就不算填完。</p>
+
+<div class="box">
+  <div class="box-title">使用纪律</div>
+  <p style="margin:0">① <strong>先写第 0 章管理层摘要</strong>——写不出摘要＝裁决还没想清，回去补证据；② 每个数字都要经得起评审会上那句「怎么算的」（附录 A 有复算方法）；③ 带版本号与变更记录，获批后按季度复审、门禁数据回流——报告是活文档；④ 术语以 <a href="../GLOSSARY.md">词汇表</a>为准，全文中英对照统一。</p>
+</div>
+
+<h2><span class="secno">0</span>元信息与版本</h2>
+
+<pre><code>报告标题: 《XX App 架构迁移评估报告》
+版本: v0.1（草稿）/ v1.0（送审）/ v1.x（复审修订）
+作者 / 评审人 / 批准人: ____ / ____ / ____
+日期与状态: ____  待审 / 已批 / 修订中
+复盘节奏: 每季度（下一节点 ____）</code></pre>
+
+<h2><span class="secno">1</span>管理层摘要（一页，结论先行）</h2>
+
+<table>
+  <tr><th>要素</th><th>填写提示</th></tr>
+  <tr><td>结论一句话</td><td>裁决（重写/增量/不迁）+ 总投资（人·月）+ 周期（季度）+ 首个可观测里程碑</td></tr>
+  <tr><td>三个数字</td><td>现状成本（构建时间×人数×频次；缺陷成本可用行业倍率起步并标注）；目标收益（对齐里程碑）；投资与周期</td></tr>
+  <tr><td>风险与刹车</td><td>前 3 条风险 + kill criteria：触发器 / 触发后动作 / 授权人——<strong>随立项书一起签</strong></td></tr>
+  <tr><td>诉求</td><td>预算、人数、时间窗口、双周火车上的迁移容量配额授权</td></tr>
+</table>
+
+<p><strong>填好的标准</strong>：管理层只读这一页就能做决定；第一段含全部四要素；没有未定义术语；每个数字在附录 A 可复算。</p>
+
+<h2><span class="secno">2</span>交付物一：现状地图</h2>
+
+<table>
+  <tr><th>小节</th><th>填写提示</th><th>来源</th></tr>
+  <tr><td>2.1 规模与构成</td><td>行数/文件数/语言比例/target 数（单 target＝巨石信号）</td><td><a href="0002-inventory-commands.html">盘点命令 §1</a></td></tr>
+  <tr><td>2.2 模块与依赖图</td><td>依赖图（标出环）；继承树 + 钩子覆写清单（继承式框架专属）；扇入扇出 Top 名单</td><td>盘点命令 + 第 7 课</td></tr>
+  <tr><td>2.3 变更热区</td><td>提交频次/churn Top 25 名单 + 复杂度代理</td><td>盘点命令 §2–3</td></tr>
+  <tr><td>2.4 时间耦合</td><td>结伴变更文件对 Top 10——切片切分与合并的依据</td><td>第 2 课 / code-maat</td></tr>
+  <tr><td>2.5 测试与安全网</td><td>覆盖率现状、特征测试存量、可测性障碍</td><td>第 5 课</td></tr>
+  <tr><td>2.6 反模式自查</td><td>utils 苗头 / 集中网络模型 / 底层横向依赖——逐条回答有或没有</td><td>第 7 课 Wayfair 清单</td></tr>
+</table>
+
+<p><strong>填好的标准</strong>：每张图可复算；热区是名单不是形容词；反模式自查给出证据而非「应该没有」。</p>
+
+<h2><span class="secno">3</span>交付物二：差距分析</h2>
+
+<table>
+  <tr><th>小节</th><th>填写提示</th><th>来源</th></tr>
+  <tr><td>3.1 目标一页纸</td><td>能力清单（导航可控/边界编译器强制/测试穷尽/构建达标…），不写框架名</td><td>第 3 课；第 6 课 Tripadvisor 七条为范本</td></tr>
+  <tr><td>3.2 差距矩阵</td><td>现状维度 × 目标能力逐项对比；含范式列与 policy 完整度列（插件化项目）</td><td>第 3/6/7 课</td></tr>
+  <tr><td>3.3 接缝与启用点</td><td>协议边界、适配层、特性开关位——每个接缝一行：位置/类型/启用点</td><td>第 3 课；第 6 课 Store 桥</td></tr>
+  <tr><td>3.4 切片清单</td><td>每个切片：范围（plugin/feature）+ 估算依据（扇入扇出/Action 候选数/热区排名）+ 优先级</td><td>第 3/6/7 课</td></tr>
+</table>
+
+<p><strong>填好的标准</strong>：目标可验证（每条能力都能写出验收）；矩阵无空格；切片可独立交付且有估算依据。</p>
+
+<h2><span class="secno">4</span>交付物三：迁移策略与路线图</h2>
+
+<table>
+  <tr><th>小节</th><th>填写提示</th><th>来源</th></tr>
+  <tr><td>4.1 裁决</td><td>重写/增量/不迁三选项各自论证——含「为何不选另外两个」；引用规模/节奏/案例三道分岔</td><td>第 1 课；AWS 指南</td></tr>
+  <tr><td>4.2 波次</td><td>首发波（基建/铺路）→ 主攻波（热区）→ 收尾波（拆桥）；教育波单列</td><td>第 4/6/7 课</td></tr>
+  <tr><td>4.3 可观测里程碑</td><td>数字型（构建时间、代码量迁移占比、桥数量下降）；对齐双周火车编号与日期</td><td>第 4 课；Asana 45s→15s 为范本</td></tr>
+  <tr><td>4.4 度量门禁</td><td>崩溃/性能/覆盖率/回滚就绪——灰度放行的自动化判据</td><td>第 4 课</td></tr>
+  <tr><td>4.5 风险登记册</td><td>每条：概率/影响/缓解/回滚；含组织风险（版本锁步、学习曲线、上游演进）</td><td>第 4/6 课</td></tr>
+  <tr><td>4.6 刹车条款</td><td>触发器（连续门禁未过/双栈税超标/里程碑倒退）+ 动作 + 授权人</td><td>第 4 课</td></tr>
+  <tr><td>4.7 组织与教育</td><td>概念映射文档、带教机制、共同协议的弃用流程（软/硬弃用窗口）</td><td>第 6 课 Tripadvisor Phase 1</td></tr>
+  <tr><td>4.8 共存工程</td><td>桥清单（位置/启用点/流量/拆除条件）+ 切片 DoD + 「新 feature 默认新架构」全局规则</td><td>第 5/6/7 课</td></tr>
+</table>
+
+<p><strong>填好的标准</strong>：裁决三选项齐；里程碑全部可观测且有日历锚；风险有量化维度；刹车可执行；组织维度在场。</p>
+
+<h2><span class="secno">5</span>附录</h2>
+
+<ul>
+  <li><strong>附录 A 数字复算方法</strong>：每个关键数字的命令/查询/换算式（行业系数注明出处与回填计划）</li>
+  <li><strong>附录 B 引文与案例</strong>：判断所依据的一手源清单（<a href="../RESOURCES.md">RESOURCES.md</a> 为准）</li>
+  <li><strong>附录 C 术语表</strong>：指向 <a href="../GLOSSARY.md">GLOSSARY.md</a>，另加本项目专有术语（如 plugin / policy 的内部定义）</li>
+</ul>
+
+<div class="box">
+  <div class="box-title">发送前最后一遍：六项 DoD</div>
+  <p style="margin:0">① 每个判断有出处；② 数字可复算；③ 刹车条款可执行；④ 三型读者各 15 分钟能找到要找的；⑤ 裁决论证了全部三个选项；⑥ 组织维度在场。六项全绿，发。</p>
+</div>
+
+</main>
+</body>
+</html>

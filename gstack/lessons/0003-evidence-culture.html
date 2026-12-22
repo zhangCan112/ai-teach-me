@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课 · 证据文化：绿色 CI 不等于可合并</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 3 课 · 约 18 分钟</span>
+  <h1>证据文化：绿色 CI 不等于可合并</h1>
+  <p class="lede">本课拆解 gstack 第一支柱"证据"的两个核心机制：<strong>PR 自带证据（ship receipt）</strong>与 <strong>READY 契约</strong>，以及一个你必须学会的设计习惯——<code>Unverified:</code> 行。学完你应当能把"谁在吹牛"变成一个可以被机器拒绝的问题。</p>
+
+  <h2>一、出发点：两句话立的规矩</h2>
+  <p>整个证据文化压缩在 Captain 文档的两句硬话里：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-ready-contract">[captain.md · The READY contract]</a></p>
+  <blockquote>"<strong>A green PR page is not a READY.</strong> A cheap test tier is not merge evidence."——一个绿色 CI 页面不等于可合并；一个便宜档次的测试不是合并证据。</blockquote>
+  <p>为什么需要这句废话？因为多 Agent 系统里最危险的不是 agent 说谎，而是<strong>引用链断裂</strong>：lane 说"CI 绿了"，controller 无法区分"绿在我刚验证的这棵树上"和"绿在两次提交之前的那棵树上"。gstack 的解法是把<strong>每一条声明都绑到一个具体的对象（commit SHA / tree）上</strong>，绑不上就不算数。</p>
+
+  <h2>二、SHIP_RECEIPT：PR 携带自己的证据</h2>
+  <p><code>/gstack-ship</code> 跑完后，会把一个 JSON 检查记录块写进 PR 正文的折叠区（Agent notes），并绑定到<strong>被推送的那个确切 commit</strong>。开启可选开关后，正文末尾会出现一行公开摘要：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/pr-receipt.md">[pr-receipt.md]</a></p>
+  <pre><code>[Shipped with gstack](…) (`1be3d56`: reviewed, second-model reviewed, tests run)</code></pre>
+  <p>注意这三个词<strong>不是形容词，是字段</strong>，每个都有严格的"仅在成立时显示"规则：</p>
+  <table>
+    <tr><th>声明</th><th>仅在什么条件下显示</th><th>否则</th></tr>
+    <tr><td>短 SHA <code>1be3d56</code></td><td>该 head 存在有效的、未被阻塞的记录</td><td><strong>整行 footer 都不显示</strong></td></tr>
+    <tr><td><code>reviewed</code></td><td>该 commit 上至少一次评审 pass 完成（<code>review_loop.passes &gt; 0</code>）</td><td>不显示</td></tr>
+    <tr><td><code>second-model reviewed</code></td><td><strong>不同模型家族</strong>的独立评审完成并通过跨家族校验</td><td>只有一个家族看过就不显示</td></tr>
+    <tr><td><code>tests run</code></td><td>该 commit <strong>确切的 tree</strong> 上有零失败 lane 的绿色 CI</td><td>后续提交改变了 tree 而没有新 CI——自动<strong>撤下</strong>该声明</td></tr>
+  </table>
+  <p class="cite">表源：pr-receipt.md · What each part proves。</p>
+  <p>四个细节体现证据文化的彻底程度：</p>
+  <ul>
+    <li><strong>永不手写</strong>：footer 只从 head 绑定的 JSON 记录生成，"never hand-typed"。任何人都能用 <code>gstack-ship-receipt read --pr &lt;n&gt;</code> 只读校验记录，退出码 0 才算数。</li>
+    <li><strong>会自动消失</strong>：run 被作废/放弃/停在评审上限/因 base 红而暂停——gstack 把 footer 从 PR 正文<strong>删掉</strong>，而不是留一条过期的吹牛声明。</li>
+    <li><strong>公开可复算</strong>：官方每周发布"带 footer 的公开合并 PR 数"，任何人可以用公开 GitHub API 本地复现，且工具自检（搜索漏报超 10% 就拒发误导性数字，降级为仅仓库内统计）。</li>
+    <li><strong>泄漏过滤</strong>：写 footer 前先过一遍泄漏过滤器（家目录路径、内部线程 id 等出现就不写公开 footer）。</li>
+  </ul>
+
+  <h2>三、READY 契约：把"可以排队合并"变成一个可校验的数据块</h2>
+  <p>Lane 的工作到"发出一个 unstamped READY 块"为止，controller 负责校验。一个合法的 READY 必须包含（缺一项 controller 就拒绝、打回，绝不进合并队列）：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-ready-contract">[captain.md]</a></p>
+  <table>
+    <tr><th>必填项</th><th>证明什么</th></tr>
+    <tr><td>完整 40 字符 head SHA（the pin）</td><td>声明绑定到确切的提交，不接受"最新那个"这种模糊指代</td></tr>
+    <tr><td>每个必需检查在该 head 上为绿</td><td>CI 绿是<strong>以 pin 为坐标</strong>的绿</td></tr>
+    <tr><td><code>SHIP_RECEIPT: pr=&lt;n&gt; head=&lt;pin&gt;</code></td><td>/gstack-ship 在<strong>这个 pin</strong> 写过记录（评审、测试、文档审计都发生在它上面）</td></tr>
+    <tr><td>屏幕选择及其理由</td><td>合并策略是一个<strong>被记录的决策</strong>，不是默认滑过</td></tr>
+    <tr><td>flaky 用例已在台账</td><td>不稳定测试被记账，而不是被重跑成绿（"nothing is retried into green"）</td></tr>
+    <tr><td>CHANGELOG 条目在 <code>## [Unreleased]</code> 下</td><td>变更对使用者可见，且版本文件处于基线状态</td></tr>
+    <tr><td>声明 head 已冻结</td><td>从现在起树不再变</td></tr>
+    <tr><td><code>Failed or skipped:</code> 与 <code>Also changed:</code> 行</td><td>每个失败/跳过的检查、每个越界碰到的文件，逐条点名或写 <code>none</code></td></tr>
+    <tr><td><code>Unverified:</code> 行</td><td><strong>每一条 lane 自己没验证过的声明</strong>（超时的本地测试、跳过的付费运行、模型报告的数字、基于未测试假设搁置的发现），或写 <code>none</code></td></tr>
+  </table>
+
+  <h3>焦点：<code>Unverified:</code> 行是本课的灵魂</h3>
+  <blockquote>它的设计精妙之处在于<strong>不追求"全部验证"这个不可能的目标，而追求"诚实标注验证边界"这个可执行的目标</strong>。而且它有个不对称条款：其他必填项缺失 → controller 直接拒绝、READY 作废；唯独 <code>Unverified:</code>（以及 Failed/skipped、Also changed）缺失 → controller <strong>只追问、不拒绝</strong>。为什么？因为拒绝会让 lane 重跑整个昂贵的 ship 流程，而追问一行文字就够了——惩罚的力度与过错的代价相匹配。</blockquote>
+  <p>把它接回第 2 课的课堂问答：回退要"有记录"，<code>Unverified:</code> 行就是<strong>验证边界的回退记录</strong>——它把"我哪里没把握"从心理负担变成了一行结构化数据。</p>
+
+  <h2>四、防伪造：证据的来源必须无法被当事人操纵</h2>
+  <p>证据文化的深层设计是<strong>假设参与者会作弊</strong>（哪怕作弊者只是好心犯错的自己）：</p>
+  <ul>
+    <li><strong>门控策略永远读 base 分支上的提交副本</strong>："<code>The file is read from the committed copy on the base branch (origin/&lt;base&gt;), never from the PR's working tree, so a PR cannot smuggle a command into its own gate.</code>"——PR 无法把自己的门禁标准塞进自己的关卡。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/ship-policy.md">[ship-policy.md]</a></li>
+    <li><strong>合并使用 expected-head 参数</strong>：merge API 带 <code>--match-head-commit &lt;sha&gt;</code>，late push 会被服务器拒绝——"VERIFY 与 MERGE 之间的间隙"被协议封死。</li>
+    <li><strong>失败关闭（fail closed）</strong>：CI 列表读不出来 → 记为 unknown，<strong>永不算绿</strong>（"An unreadable list is unknown, never green"）；策略文件里未知顶层键是错误而非警告（<code>POLICY_INVALID</code>）。校验器不猜、不宽容，读不懂就拒绝。</li>
+    <li><strong>外部 PR 是 bug 报告不是代码</strong>：diff 只作文本读，绝不 checkout、运行、构建，也不信 fork 的"tests pass"。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#contributions-from-outside-the-crew">[captain.md]</a></li>
+  </ul>
+
+  <h2>五、证据的"绑定"与"过期"：carry 规则</h2>
+  <p>证据是有寿命的。评审绑定的是某个 head；之后每一次 push 都使声明过期。gstack 用一套 carry 规则决定"旧证据还能不能用"：</p>
+  <ul>
+    <li><strong>纯 base 合并</strong>（自己的行、文件模式、symlink 目标逐字节不变）→ receipt 跟随（carry），只需新 head 上跑 CI。</li>
+    <li><strong>merge 时把主干改动拼进了已评审的 hunk</strong>，或重排了自己插入的行 → 需要一个范围受限的复核，receipt 只 carry 到此。</li>
+    <li><strong>rebase</strong> → 原则上就是全新 ship（这也是 lane 禁止 rebase、只许 merge 的原因——merge 能保住证据，rebase 不能）。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/ship-policy.md#receipt-carry">[ship-policy · Receipt carry]</a></li>
+  </ul>
+  <p>一句话：证据随它证明的那棵树一起活着，树变了，证据要么升级要么作废，没有"大概还行"的中间态。</p>
+
+  <h2>六、移植到你的多 Agent 团队：四条设计原则</h2>
+  <ol>
+    <li><strong>声明必须绑定对象</strong>：每个"已完成/已通过"都要能回答"对哪个具体产物成立？"（commit SHA、文件树、运行 id）。答不上来的声明按不存在处理。</li>
+    <li><strong>产出带 Unverified 行</strong>：让每个 agent 的报告以"我验证了什么 / 我没验证什么"收尾。这不是示弱，是把盲区变成可校验的数据。</li>
+    <li><strong>失败关闭</strong>：读不懂的证据 = unknown = 不通过。校验逻辑宁可拒真（拒绝一份读不懂的合格报告），不可受骗。</li>
+    <li><strong>证据自动过期与自动撤回</strong>：对象一变，证据失效；被发现不实的声明要能被系统自动抹掉，而不是留一条"曾经说过"的记录。</li>
+  </ol>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>"绿色 CI 页面不等于可合并"：每条声明必须绑定确切对象（pin SHA / tree），绑不上就不算数。</li>
+    <li>SHIP_RECEIPT 的每个词是字段不是形容词，永不手写、会自动撤回、公开可复算。</li>
+    <li>READY 契约把"可合并"变成可校验数据块，灵魂是 <code>Unverified:</code> 行——不追求全验证，追求诚实标注验证边界；且惩罚力度与过错代价匹配（追问 vs 拒绝）。</li>
+    <li>深层设计是假设作弊：门禁读 base 分支副本、expected-head 合并、一切校验失败关闭。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/garrytan/gstack/blob/main/docs/pr-receipt.md">docs/pr-receipt.md</a>（约 15 分钟）。注意观察一件事：这份文档里<strong>每一个"显示 X"的规则旁边都写着"否则不显示 Y"</strong>——试着找出一条只说显示、不说消失条件的规则（你大概率找不到）。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想深挖 carry 规则的边界情况，或者讨论"你的团队里什么算一个 pin"，直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 4 课 · 度量文化</strong>：公开 evals 与"删掉输家"——/cso 和 /investigate 是怎么被自己的评测杀死的，以及你如何给自己的 agent 技能做同样的 A/B。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 3 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '"A green PR page is not a READY" 针对的核心故障是：',
+    options: ['CI 系统宕机', '引用链断裂：无法区分"绿在刚验证的树上"和"绿在两次提交前"', 'PR 页面样式错误', '评审员人数不足'],
+    answer: 1,
+    explain: '多 Agent 系统里最危险的不是说谎，而是声明与对象脱钩。gstack 的解法是把每条声明绑到具体 SHA/tree 上，绑不上就不算数。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-ready-contract">captain.md</a>'
+  },
+  {
+    q: 'footer 里的 "tests run" 在什么情况下会自动撤下？',
+    options: ['评审轮数用完', '后续提交改变了 tree 而没有新的绿色 CI', '仓库转为私有', '第二个模型家族拒绝评审'],
+    answer: 1,
+    explain: 'tests run 仅在该 commit 确切 tree 上有零失败 lane 的绿色 CI 时显示；tree 变了而 CI 没跟上 → 声明自动撤下。且 run 被作废/暂停时整个 footer 被删除，不留过期声明。<a href="https://github.com/garrytan/gstack/blob/main/docs/pr-receipt.md">pr-receipt.md</a>'
+  },
+  {
+    q: 'READY 契约里 <code>Unverified:</code> 行缺失时，controller 的处理与其他必填项不同，因为：',
+    options: ['它不重要，可忽略', '拒绝会迫使 lane 重跑昂贵的整个 ship 流程，而追问一行文字就够——惩罚力度与过错代价匹配', '它由 GitHub 自动生成', '只有 controller 有权填写它'],
+    answer: 1,
+    explain: '其他必填项缺失 → 拒绝并作废 READY；Unverified / Failed or skipped / Also changed 缺失 → 只追问不拒绝。这是"代价对齐"设计：避免为一行文字支付整次重跑。'
+  },
+  {
+    q: 'ship-policy 的门禁标准为什么永远从 base 分支的提交副本读取？',
+    options: ['减少网络请求', '让 PR 无法把自己的门禁标准塞进自己的关卡（smuggle a command into its own gate）', '因为工作区的文件是加密的', '为了兼容旧版 gstack'],
+    answer: 1,
+    explain: '官方原话："read from the committed copy on the base branch, never from the PR\'s working tree, so a PR cannot smuggle a command into its own gate." 证据文化假设参与者可能作弊，于是切断最直接的作弊路径。<a href="https://github.com/garrytan/gstack/blob/main/docs/ship-policy.md">ship-policy.md</a>'
+  },
+  {
+    q: '"失败关闭（fail closed）"在证据文化中的表现是：',
+    options: ['读不懂的 CI 列表记为 unknown、永不算绿；策略文件未知键报错而非忽略', '测试失败时自动重跑三次', '失败后 lane 直接关机', '错误信息只显示给管理员'],
+    answer: 0,
+    explain: '"An unreadable list is unknown, never green"；未知顶层键 → POLICY_INVALID。校验器宁可拒真（拒绝读不懂的合格报告），不可受骗。<a href="https://github.com/garrytan/gstack/blob/main/docs/ship-policy.md">ship-policy.md</a>'
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 课 · 度量文化：公开 evals 与"删掉输家"</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 4 课 · 约 20 分钟</span>
+  <h1>度量文化：公开 evals 与"删掉输家"</h1>
+  <p class="lede">本课研究 gstack 的第二支柱：一个把<strong>自己的输</strong>也公开发布的评测体系（gstack-evals），以及它如何用数据杀掉了自己最体面的技能。你会学到一套可以照搬给自己的"技能 A/B 方法论"。</p>
+
+  <h2>一、为什么"公开输"是激进的设计</h2>
+  <p>市面上的 agent 工具几乎只发布成功案例。gstack 走了反方向：README 首屏同时放着<strong>战绩</strong>（review +22.6 分）、<strong>护栏</strong>（guard 98.1%）和<strong>阴性行</strong>（"gstack 没有让 agent 多修 bug：100 个 bug，58 vs 61"）。评测仓库的开场白是：<a class="cite" href="https://github.com/garrytan/gstack-evals">[gstack-evals README]</a></p>
+  <blockquote>"gstack-evals tests whether gstack makes an agent do better than <strong>the same model with no gstack</strong>."——它测的不是"好不好"，而是"比起没有它，好多少"。</blockquote>
+  <p>scorecard 里挂着大量 <strong>0.0 分（无可测差异）</strong>的行：旗舰计划评审技能 <code>/plan-ceo-review</code> 在三个模型上都没测出增益，在 particle-1 上甚至低了 9.5 分（未确认为真损）。官方 README 对计划评审的评价是："尚未显示可测增益……用它们是为了<strong>它们逼你做的思考</strong>。"——这套体系对自己的明星功能毫不留情。</p>
+
+  <h2>二、一次合格的评测：六个要素</h2>
+  <p>官方画了一张流程图，拆开来是六个设计决策：<a class="cite" href="https://github.com/garrytan/gstack-evals#how-a-test-works">[How a test works]</a></p>
+  <table>
+    <tr><th>要素</th><th>是什么</th><th>防什么病</th></tr>
+    <tr><td><strong>预注册（prereg）</strong></td><td>问题、任务、模型、打分方式、<strong>停止规则</strong>、花费上限——全部提前写死，<strong>以 PR 形式合并</strong>，git 历史证明"结论先于数据"</td><td>看数据后挑好结果（HARKing）</td></tr>
+    <tr><td><strong>必设对照组</strong></td><td>同样的模型、任务、agent 程序，<strong>不装 gstack、裸提示词</strong></td><td>"加了工具感觉变好了"的错觉</td></tr>
+    <tr><td><strong>安慰剂臂</strong></td><td>装 gstack，但技能文件里的指令换成<strong>等长度的普通文字</strong>——agent 看到同样的技能列表却没有流程</td><td>"提示词长度/结构本身"的混淆变量</td></tr>
+    <tr><td><strong>测试题保密</strong></td><td>未公开任务、隐藏测试、答案不进仓库；仓库只存<strong>数量与指纹（digest）</strong></td><td>模型从训练语料里学到考题</td></tr>
+    <tr><td><strong>花费上限</strong></td><td>到 cap 的 run 记为 incomplete；<strong>绝不重跑来改结论</strong></td><td>"不满意就再跑一次"的选择性报告</td></tr>
+    <tr><td><strong>双重独立检查</strong></td><td>另一实验室的模型通读断言 + 独立团队重算数字，两关都过才上 scorecard</td><td>单人评测的自欺</td></tr>
+  </table>
+  <p>差异报告永远带 <strong>95% 置信区间</strong>：区间含零 = "我们无法区分两者"。这比一个光秃秃的均值诚实得多。</p>
+
+  <h2>三、案例研究：<code>/cso</code> 是怎么死的</h2>
+  <p><code>/cso</code> 是 gstack 的安全审计技能（OWASP + STRIDE），听起来非常"值得存在"。它的死亡过程分三步：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/cut-skills.md">[cut-skills.md]</a><a class="cite" href="https://github.com/garrytan/gstack-evals#cso">[gstack-evals]</a></p>
+  <ol>
+    <li><strong>对照测试</strong>：在 52 个真实已发布的安全公告上，"装了 /cso 的 agent"对打"同一个模型 + 一句裸提示 <em>audit this repo for security problems</em>"。最后一轮：Opus 5.5 命中 8/51 vs 裸 12/51（-7.8）；particle-1 命中 7/52 vs 裸 13/52（-11.5）。</li>
+    <li><strong>细节挖尸</strong>：/cso 的会话平均只报 4.5 条发现，裸请求报约 15 条——<strong>重流程不是提了精度，是把输出管子拧细了</strong>。</li>
+    <li><strong>公开处决</strong>：v1.104.0.0 移除技能，cut-skills.md 留档：测试、数字、95% 区间、链接，还诚实标注局限（Opus 的区间"排除了增益但没显示损失"；裁判是对着 Grok 标签校验的，没对着人）。</li>
+  </ol>
+  <blockquote>官方学到的一句话："You should <strong>keep a plain-request arm in every test</strong> of a skill, and be ready to cut the skill when the plain request wins."——每一场技能测试都要保留一个"裸请求对照组"，并随时准备在裸请求赢时砍掉技能。</blockquote>
+
+  <h2>四、他们学到的四课（直接可搬）</h2>
+  <p>scorecard 之后有一节"What we learned"，每一条都值得写进你自己的团队手册：<a class="cite" href="https://github.com/garrytan/gstack-evals#what-we-learned">[What we learned]</a></p>
+  <ol>
+    <li><strong>技能只有跑了才有用，而装了的技能经常不跑。</strong>363 次试验中（任务不点名技能），装了 gstack 的 Opus 5.5 和 particle-1<strong>一次都没主动打开任何技能</strong>；/review 的增益大多发生在 hook 强制拦下"想跳过评审的 agent"之后。<br>→ <em>启示：关键步骤别指望 agent 自觉，用 hook/强制门控；判断技能有没有用之前，先确认它到底跑没跑。</em></li>
+    <li><strong>在裸模型全能解的任务上，什么都测不出增益。</strong>为 eng 评审/autoplan 构建的编码任务，裸 Opus 5.5 全对（22/22）——没有留出任何展示空间。<br>→ <em>启示：选测试任务时专挑裸模型会失败的那批；同时"给技能打分"要打它本来要解决的那个量（CEO 评审测的是"是否点中决定计划命运的问题"，而不是"计划是否变好"）。</em></li>
+    <li><strong>"什么时候该用我"的措辞，在一个模型上 +5.9 分，在另外两个上毫无作用。</strong><br>→ <em>启示：技能描述要在你实际用的每个模型上分别测；且"打开了技能"≠"干得更好"。</em></li>
+    <li><strong>重流程技能可能输给一句裸请求。</strong>（见 /cso。）<br>→ <em>启示：流程不是免费的，它是输出管的收窄器；每加一层流程都要拿数据赎身。</em></li>
+  </ol>
+
+  <h2>五、诚实性的分级标注</h2>
+  <p>这套评测还有一个罕见细节：它对<strong>自己证据的弱点</strong>做分级标注。裁判全是模型，没有人工复核——于是每行结果都带着"信任度标签"：裁判"已对照其他模型标签校验"或直接标注 "one model's opinion, unchecked"（一个模型的意见，未校验）；新评测计划必须用<strong>至少 100 条标注样本</strong>校验裁判，并声明标注来源（人工 / 固定规则 / 盲评多家族模型面板 / 第三实验室模型）。 scorecard 下方还挂着"corrections"区——发现早期帖子结论过强，就用更收敛的措辞替换，并保留纠正记录。</p>
+  <blockquote>对照第 3 课：证据文化的 Unverified 行是<strong>单条声明的诚实</strong>；度量文化的信任度标签是<strong>整个证据体系的诚实</strong>。两者说的是同一件事——把"我哪里没把握"写成结构化数据。</blockquote>
+
+  <h2>六、移植到你的多 Agent 团队：给自己的技能做 A/B</h2>
+  <p>你不需要 25 万条命令回放那么大的工程。官方的 <code>/eval-plan</code> 技能把一次评测压成了四步，一人一晚就能跑一轮：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/skills.md#eval-plan">[skills.md · /eval-plan]</a></p>
+  <ol>
+    <li><strong>预注册</strong>：写清问题、任务、模型、打分法、停止规则、花费上限（哪怕就 $5）。</li>
+    <li><strong>$0 干跑</strong>：用 stub 模型先跑通管线，确认打分脚本没 bug。</li>
+    <li><strong>3 条试点</strong>：少量付费样本跑通后，看外推表再决定要不要花全款。</li>
+    <li><strong>人拍板</strong>：从外推表批花费——这就是第 5 课要讲的"品味决策上交给人"。</li>
+  </ol>
+  <p>对应你团队的具体清单：</p>
+  <ul>
+    <li>每个自定义角色提示词/流程，都保留一个"<strong>裸提示对照组</strong>"。</li>
+    <li>测试任务库专收<strong>裸模型失败案例</strong>（从你真实工作的返工记录里攒）。</li>
+    <li>指标对准技能的目的（评审员测"拦住阻断级 bug 数"，不是"改了行数"）。</li>
+    <li>给每个结论打信任标签（人工核对 / 模型裁判未核对），并允许降级重写。</li>
+    <li>关键步骤上 hook，不指望自觉；先测"跑没跑"再测"好不好"。</li>
+  </ul>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>评测的问题是"比起没有它好多少"，所以必设裸模型对照与安慰剂臂；结论先于数据（预注册 PR）。</li>
+    <li>重流程可能输给裸请求（/cso 之死）：流程是输出管的收窄器，每层流程要拿数据赎身。</li>
+    <li>四条教训：技能不跑等于没有（用 hook 强推）；在裸模型能解的任务上测不出增益；措辞要按模型分别测；打开≠做得更好。</li>
+    <li>诚实性是分级的：裁判要校验、未校验要标注、错了要公开纠正。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/garrytan/gstack-evals">gstack-evals 的 README</a>（约 20 分钟）。建议带着这个问题读：<strong>"如果给我的团队里每个角色都加一个裸提示对照组，我最早会发现自己哪个'理应有用'的设置其实是安慰剂？"</strong>读完在对话里告诉我你的答案。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想聊"你的团队该怎么搭第一个 eval"，或者对 95% 区间的读法有疑问，直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 5 课 · 多 Agent 编队（上）</strong>：owner / controller / lane 三角色、CREW.md 契约、文件所有权与"一切经由控制器"——gstack 把团队管理本身写成代码的地方。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 4 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: 'gstack-evals 每次评测必设的对照臂是什么？',
+    options: ['旧版本 gstack', '同一个模型、同样的任务，不装 gstack、裸提示词', '另一个实验室的模型', '人工写代码的对照'],
+    answer: 1,
+    explain: '"There is always a no-gstack setup." 很多测试还会加安慰剂臂：技能文件指令换成等长普通文字，以分离"流程内容"与"提示词长度/结构本身"的贡献。<a href="https://github.com/garrytan/gstack-evals#how-a-test-works">How a test works</a>'
+  },
+  {
+    q: '预注册（preregistration）以 PR 形式在任何数据产生前合并，目的是：',
+    options: ['让评审员提前熟悉', '用 git 历史证明"问题、任务、模型、打分、停止规则"先于数据定死，防看数据后挑结果', '节省模型调用', '满足开源许可证要求'],
+    answer: 1,
+    explain: '"A plan fixed in advance and merged before any data." 花费上限触顶的 run 记为 incomplete 且绝不重跑改结论——同一逻辑的另一半：不许在结果层面挑数据。<a href="https://github.com/garrytan/gstack-evals#how-a-test-works">How a test works</a>'
+  },
+  {
+    q: '/cso 被删除的直接原因是：',
+    options: ['安全技能太危险', '用户投诉太多', '在真实安全公告对照测试中，一句裸提示命中的公告更多（12/51 vs 8/51），且 /cso 会话平均只报 4.5 条发现 vs 裸的约 15 条', '依赖的模型下架'],
+    answer: 2,
+    explain: '三组对照全部对 /cso 不利。关键洞察：重流程把输出管拧细了，不是提高了精度。官方由此定则："每场技能测试保留裸请求臂，裸请求赢就砍技能。"<a href="https://github.com/garrytan/gstack-evals">gstack-evals</a>'
+  },
+  {
+    q: '363 次试验中，任务不点名任何技能时，装了 gstack 的 agent 打开技能的次数是：',
+    options: ['363 次', '约一半', '0 次', '由模型自行决定，无法统计'],
+    answer: 2,
+    explain: 'Opus 5.5 和 particle-1 在 363 次中一次都没主动打开技能——技能只有跑了才有用。/review 的实测增益大多发生在 hook 强制拦下"想跳过评审的 agent"之后。所以关键步骤要 hook，不指望自觉。<a href="https://github.com/garrytan/gstack-evals#what-we-learned">What we learned</a>'
+  },
+  {
+    q: '为 eng 评审/autoplan 构建的编码对照任务最后"测不出增益"，官方归因于：',
+    options: ['评审技能根本没用', '裸 Opus 5.5 把任务全解了（22/22），没给技能留展示空间', '样本量太小', '打分脚本有 bug'],
+    answer: 1,
+    explain: '"You should test an add-on on tasks the plain model fails." 测试任务库要专收裸模型失败案例；同时打分要打技能本来要解决的那个量。<a href="https://github.com/garrytan/gstack-evals#what-we-learned">What we learned</a>'
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0007 · 模块化专项：巨石 → SPM 模块</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0006-paradigm-migration-mvvm-tca.html">上一课</a></span>
+  <span>第 7 课 / 8</span>
+</header>
+
+<h1>模块化专项：巨石 → SPM 模块</h1>
+<p class="subtitle">框架迁移换砖、范式迁移换受力结构、模块化迁移换的是承重墙的位置——产品不是更多文件夹，是编译器强制的边界。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">三根轴的最后一段。组织结构迁移与前两根最大的不同：它通常不是「要不要迁」而是「按什么顺序切、切到什么粒度、边界画在哪」——因为模块化几乎总能改善构建与所有权，真正翻车的都是切错边界（Wayfair 的学费）。本课三个产出——路线裁决、首刀候选清单、反模式自查——会直接写进你的评估报告。</p>
+</div>
+
+<h2><span class="secno">§1</span>组织结构迁移：变的是依赖的形状</h2>
+
+<p>语言不变、UI 框架不变、架构范式也可以不变——模块化迁移改变的是代码的<strong>物理组织</strong>：模块边界、依赖方向、构建拓扑。巨石的本质不是文件多，而是<strong>每个文件都能 import 每个其他文件</strong>：边界靠纪律和 code review 守，不靠编译器守。模块化之后，越界从「review 时可能被看出来」变成「编译直接失败」——Wealthfront 的表述：模块内的代码不能 import 主 App，<strong>依赖箭头严格单向，误引即被编译器拒绝，这是巨石结构根本给不了的编译期边界强制</strong><sup><a href="#f1">[1]</a></sup>。</p>
+
+<p>但「拆了」本身不构成收益。Wayfair 的双目标是<strong>所有权</strong>与<strong>构建时间</strong>（任何改动本地重编译 3–4 分钟起步，估算每年解锁约 2.4 万小时）<sup><a href="#f3">[3]</a></sup>；Vedran Burojevic 的清单更冷：模块化应该买到的是更小的重建面、更清晰的所有权、更快的测试、更安全的边界、跨 extension/widget 的复用——买不到就是「architecture furniture（架构家具）：抛光、沉重、永远挡路」<sup><a href="#f4">[4]</a></sup>。所以分析起点不是架构图，是痛点：</p>
+
+<blockquote>
+  "Large is not a diagnosis. Large and slow is a diagnosis. Large and impossible to test is a diagnosis."
+  <span class="who">— Vedran Burojevic：大不是诊断。又大又慢才是诊断，大到测不了才是诊断。<a href="https://vburojevic.dev/blog/modular-ios-apps-spm">原文</a></span>
+</blockquote>
+
+<p>分析重心的转移：范式迁移看状态流（第 6 课），模块化迁移看<strong>依赖方向与变更传播</strong>。差距矩阵的列换成：模块划分、依赖方向、构建产物、资源归属、所有权映射。还有一个前五课没出现过的新维度：<strong>组织映射</strong>——Wealthfront 七个产品 squad 对应未来的 feature 模块区（Cash / Investing / Lending / Growth）<sup><a href="#f1">[1]</a></sup>，这是把 Conway 定律从「被动承受」变成「主动设计」。</p>
+
+<h2><span class="secno">§2</span>Wealthfront：路线评估与单向依赖箭头</h2>
+
+<p>背景数字：10+ 年金融 App、约 2000 个 Swift 文件加少量 ObjC、15 名工程师、7 个产品 squad、周发版。三个互相复合的启动痛点：<strong>pbxproj 合并冲突</strong>（UUID 黑盒，小烦到无解）、<strong>构建配置不透明</strong>（review 不了 XML）、<strong>没有模块化路径</strong>（工程文件的静态性让重组近乎不可能）<sup><a href="#f1">[1]</a></sup>。</p>
+
+<p>第一步不是切模块，是把工程文件变成构建产物——XcodeGen 从声明式 YAML 生成工程，<code>.xcodeproj</code> 不再进版本库，CI 每次从头生成（<code>xcodegen → pod install → swift package resolve → xcodebuild</code>），七个 squad 从此不可能在工程文件上冲突。然后才有模块化的地基：</p>
+
+<pre><code># .gitignore 的两行——pbxproj 从此是产物,不是源码
+**/*.pbxproj
+**/*.xcscheme
+
+# packages.yml:本地模块与远程依赖,同一种声明格式
+packages:
+  WFLogger:
+    path: Modules/WFLogger          # 本地模块:标准 SPM 包
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa   # 远程依赖</code></pre>
+
+<p>他们先量了基线（M2 Max）：全量构建 2:39，增量 39 秒；而增量构建的 14.6 秒耗在 Emitting Module 上——<strong>这项成本随模块体积线性增长</strong>，改一行代码也要为整个巨石重新付。模块化的目标态由此定义：改叶子模块，只重发那个模块<sup><a href="#f1">[1]</a></sup>。</p>
+
+<p><strong>路线评估</strong>是本案例的决策核心：对照过 vertical slice（纵切按功能）、horizontal（横切按层的模块化巨石）之后选了 <strong>hybrid</strong>——共享基建住进核心层的本地 SPM 包，feature 代码过渡期留在主 target，App 壳用依赖注入装配。落地次序同样值得抄：已抽出的 8 个模块<strong>全是边界清晰、上游依赖少的基建与工具代码</strong>（日志、无障碍、图片处理、异步例程）——叶子优先的模块版；下一步抽完核心层，再按 squad 的 feature 区逐个成模块；配套自研轻量 DI 容器（受后端 Guice 启发）与中央路由（feature 定义自己的入口，router 编排导航）<sup><a href="#f1">[1]</a></sup>。</p>
+
+<p>顾问点评：基建先行=第 4 课的首发波铺路；CocoaPods→SPM 的双包管理器过渡期=共存税的构建版；7 squad 的模块映射=Conway 正用。</p>
+
+<h2><span class="secno">§3</span>Asana：工具横评与首刀选择学</h2>
+
+<p>背景数字：约 30 万行 Swift、约 10 名工程师、单 target，改动一行 45 秒见效（Intel 机 90 秒）。动机朴素：团队要扩、代码要涨，构建只会更慢——而「构建更少的代码」在 Swift 里就是拆模块<sup><a href="#f2">[2]</a></sup>。怎么拆之前，先选工具。横评四个选项，<strong>第一标准是开发者体验</strong>（牺牲 DX 换来的构建收益等于没赚），其次是采用成本、远程缓存、选择性测试：</p>
+
+<table>
+  <tr><th>选项</th><th>Asana 的结论</th></tr>
+  <tr><td>Xcode GUI 手动加 target</td><td>原型最便宜；但要写图形 runbook、易错、无法自动化</td></tr>
+  <tr><td>原生 SPM 本地包</td><td>原型过：手写 Package.swift 与 GUI 同样易错、文件重复无法共享、编译错误难追根因</td></tr>
+  <tr><td>Bazel</td><td>重量级、全新心智模型、断点工作流被破坏——放弃</td></tr>
+  <tr><td>Tuist</td><td>「几乎没发现缺点」：产物是标准 Xcode 工程（<strong>随时可回退</strong>）、文档好、Swift 写的可自己修</td></tr>
+</table>
+
+<p>「产物是标准工程、随时可回退」被 Asana 明确列为降低迁移风险的理由<sup><a href="#f2">[2]</a></sup>——与第 6 课 TCA「任意层级可 opt-in/out」同构：<strong>可逆性本身就是选型论据</strong>。迁移序列：先迁依赖（Tuist 不支持 CocoaPods）、构建设置转 xcconfig、从零写 manifest（数周，后续数月微调）、git hook 每次 checkout 重新生成、旧工程出库。</p>
+
+<div class="sidenote">
+  <span class="sn-label">先切一个巨大模块</span>
+  Asana 的第一步反直觉：把除 AppDelegate 外的<strong>全部代码塞进一个巨大的 AsanaCore</strong>——目的不是收益，是「尽快发现并修复工作流问题」。代价立竿见影：NSKeyedUnarchiver 必须补 setClass 映射否则<strong>用户数据丢失</strong>、XLIFF 导出元数据巨 diff、导入直接失效（最后靠手工生成 Swift 字符串文件的「傻办法」解掉）<sup><a href="#f2">[2]</a></sup>。他们自己的诚实总结：有了模块但没有构建收益——「理论上最糟的世界」。这是第 5 课「首个切片跑通 DoD」的模块版：<strong>第一个模块是流程探针，不是收益来源</strong>。
+</div>
+
+<p>真正的首刀选择学在后面。Inbox 被选为第一个 feature 模块，理由精确到依赖方向：<strong>「Inbox 调别人的代码很多，但很少有别的东西调 Inbox」</strong>——扇出高、扇入低，改动它不会牵连重建别人，是验证「模块化→构建变快」假设的完美试金石。结果：改一行 Inbox 的增量构建从 30–50 秒降到 <strong>4 秒</strong>。之后的策略口诀：把 feature 向上 lift 出 AsanaCore，把非 feature 向下 push 进更细的 framework；3 个月增量搬家，先立 beachhead 再逐批迁，脚本负责搬文件改 import；终态 AsanaCore 只占 21%<sup><a href="#f2">[2]</a></sup>。代价与收益也都记账：Tuist 专家集中在少数人（实践上 3+ 个专家够用）、git checkout 慢 5–15 秒、接口/实现分离带来样板代码；换来自动补全更好（按 target 缓存索引）、配置即代码可 review、新模块一条命令、文件系统是 target 归属的唯一裁判<sup><a href="#f2">[2]</a></sup>。</p>
+
+<h2><span class="secno">§4</span>反模式清单：Wayfair 的学费与十二条军规</h2>
+
+<p>Wayfair 的文章最值钱的一节标题就叫 What did not work well。三条反模式，全是「起步时像好主意」的：</p>
+
+<ol>
+  <li><strong>共享资源 / utils 模块</strong>：共享所有权=无人拥有；lint 放宽后再也看不出资源何时失效；它住在依赖树根部，<strong>任何变更触发全 App 大重建</strong>，且越迁越大。原文的总结：起步时诱人（少重复），长期复杂度与无主状态盖过收益<sup><a href="#f3">[3]</a></sup>。</li>
+  <li><strong>集中网络模型模块</strong>：所有网络模型集中一处而非与使用它的 feature 同址——Product 变成多个 feature 用例并集的巨类，隐藏的共享逻辑跨 App 引爆变更，还拖死了 Instant Apps<sup><a href="#f3">[3]</a></sup>。</li>
+  <li><strong>底层横向依赖</strong>：名义上只有几层，真实依赖树深得多、缠得多，把 feature 解耦整个短路<sup><a href="#f3">[3]</a></sup>。</li>
+</ol>
+
+<p>他们做对了的两件事同样可迁移：把分层依赖规则<strong>编进构建</strong>（脚本检查依赖关系，违规即挂——iOS 对应 CI 里的依赖图检查）；用 <strong>shims</strong>（导航目标接口化）解 feature 互相引用——与第 6 课的中央路由同一思想。注意 Wayfair 细节偏 Android（gradle、fragments），但文章明确覆盖双平台团队，教训平台无关。</p>
+
+<p>十二条军规是 Vedran Burojevic 把上述教训正向化<sup><a href="#f4">[4]</a></sup>，拣最锋利的五条：<strong>痛点驱动</strong>——先回答六个诊断问题（改一个 feature 要重建多少？测试是否必须拉起整个 App？扩展是否在重复拷代码？），不同答案对应不同的切法；<strong>一分钟图</strong>——「依赖图应该无聊到一分钟能讲清」，Core 是「品牌更好的垃圾抽屉」，两个 feature 需要同一概念时先抽<strong>最小共享契约</strong>而非整个实现；<strong>边界交租</strong>——「总在同一个 PR 里改的两个模块，为什么要分开？」；<strong>最小重建面</strong>——「目标不是最多的模块，是日常工作的最小重建面」，坏切分能让全量构建更差、增量毫无改善；<strong>度量先于假设</strong>——切分前后六个数（全量、改 feature 视图后的增量、改共享 UI 后的增量、单模块测试时长、CI 缓存命中前后、包解析时长）都要落表。另有 Tuist 的 TMA（前身 µFeatures）把「接口/实现分离」制度化为五 target 模式（Source / Interface / Tests / Testing / Example），Asana 解 Project↔Task 循环依赖用的正是它的思路<sup><a href="#f5">[5]</a></sup>。</p>
+
+<h2><span class="secno">§5</span>决策框架：路线、工具、度量与门禁</h2>
+
+<table>
+  <tr><th>路线</th><th>内容</th><th>适用</th><th>风险</th></tr>
+  <tr><td><strong>vertical</strong>（按功能纵切）</td><td>每个 feature 自含 UI + 逻辑 + 模型</td><td>团队按 feature 编组；要独立测试与演化</td><td>共享概念易重复；需要「最小契约」纪律</td></tr>
+  <tr><td><strong>horizontal</strong>（按层横切）</td><td>UI 层 / 数据层 / 网络层几个大模块</td><td>小团队、层次清晰稳定</td><td>横向耦合：每个 feature import 全部层（Vedran：图只告诉你 codebase 拥有些名词）；Wayfair 第三反模式</td></tr>
+  <tr><td><strong>hybrid</strong></td><td>共享基建核心层 + feature 模块</td><td>多 squad 大库（Wealthfront）</td><td>过渡期最长；需要 DI + 路由配套</td></tr>
+</table>
+
+<p>工具选型没有唯一答案，判据是痛点：pbxproj 冲突 + 配置审计痛 → XcodeGen（Wealthfront）；模块创建体验 + 可回退性 → Tuist（Asana）；零新工具试水 → 原生 SPM 本地包（设评估期，盯住 Package.swift 重复问题）；Bazel 只在规模与缓存需求真正压过心智模型成本时成立。</p>
+
+<p>与前几课工具的衔接：<strong>现状地图的依赖图维度直接产出首刀候选</strong>——<code>tuist graph --algorithm circo</code> 查环（已是第 2 课工具）；扇入扇出从依赖图可算，首刀=扇入最低的 feature（Asana 的 Inbox 准则）；<strong>时间耦合决定分合</strong>——高时间耦合的文件对要么同模块、要么显式拆解（Tornhill 工具链）。度量门禁四条：改一行 feature 的增量构建时长、CI 时长、循环依赖数=0（CI 强制）、每模块进主干必须附构建前后对比。模块化 DoD 候选：manifest 可 review、公共面最小化、无越界 import（CI 检查）、TestSupport 不进生产产物。波次排法照抄两案例：基建叶子先行 → 大模块跑通流程 → feature 逐个 lift；<strong>每个模块就是一个切片</strong>。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 模块化现场</header>
+  <div class="body">
+    <p>五张卡，全是模块化推进会上会吵起来的那种问题。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§6</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">模块化三件套（约 60 分钟）</div>
+  <ol>
+    <li><strong>痛点六问一页纸</strong>：逐条回答 Vedran 的六个诊断问题（重建面 / 测试 / 共享组件耦合 / extension 重复 / 团队独立作业 / 依赖可推理性），确定你的模块化要买哪几样——不买的显式写「不作为目标」</li>
+    <li><strong>依赖图 + 首刀候选清单</strong>：用 <code>tuist graph</code>（或现有工程导出脚本）画出依赖图、标出环；用时间耦合工具找高耦合文件对；产出 3 个基建叶子候选 + 1 个扇入最低的 feature 候选，按 Wealthfront / Asana 准则排首刀</li>
+    <li><strong>反模式自查 + 路线裁决</strong>：对照 Wayfair 三反模式自查（有没有 SharedUtils 苗头？集中网络模型的酝酿？底层横向依赖？）；按你的 squad 结构对 vertical / horizontal / hybrid 写裁决段落——这段直接进评估报告</li>
+  </ol>
+  <p style="margin:0">第 2 项的产出（依赖图 + 首刀候选）是第 8 课评估报告「现状地图」与「路线图」两章的直接原料。</p>
+</div>
+
+<h2><span class="secno">§7</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：<a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">XcodeGen and the quest to modularize the Wealthfront iOS app</a>（Matthew Bommer，Wealthfront Engineering，2026-03）——一手、最新、全链路：三路线评估、单向依赖箭头、构建基线表、基建先行的波次，本课 §2 的全部依据。</li>
+    <li><a href="https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist">Scaling a Mature iOS Codebase with Tuist</a>（Asana）——工具横评与首刀选择学；重点读「最糟的世界」与「Was it worth it」两节的诚实。</li>
+    <li><a href="https://www.aboutwayfair.com/tech-blog/app-modularization-at-wayfair-how-we-unlocked-our-code-and-android-and-ios-teams-at-scale">App Modularization at Wayfair</a>（2021）——逐条精读 What did not work well 一节，三个反模式各问一遍自己项目。</li>
+    <li><a href="https://vburojevic.dev/blog/modular-ios-apps-spm">Modular iOS apps with Swift Package Manager</a>（Vedran Burojevic，2026）——十二条军规全文，11 分钟，本课 §4 的正向化来源。</li>
+    <li><a href="https://tuist.dev/en/docs/guides/features/projects/tma-architecture">The Modular Architecture（TMA，前身 µFeatures）— Tuist 文档</a>——接口/实现分离的模块化正统表述：五 target 模式与「依赖接口而非实现」。</li>
+  </ol>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 8 课《收官：为自己的真实项目写迁移评估报告》——capstone：三份交付物 + 管理层摘要成稿，配套报告模板。开课前请准备你项目的真实参数：代码规模、现架构、目标架构、团队规模与发版节奏——第 8 课直接拿它们产出你的报告。<br>
+  <a href="0008-capstone-assessment-report.html">进入第 8 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">把你项目的构建时间数字、pbxproj 冲突频率、或者那块画不出来的依赖图带进对话——首刀候选现场排；capstone 临近，任何真实数据现在带进来都值钱。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Matthew Bommer. <a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">XcodeGen and the quest to modularize the Wealthfront iOS app</a>. Wealthfront Engineering Blog, 2026-03.</li>
+    <li id="f2">Asana Mobile Foundations. <a href="https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist">Scaling a Mature iOS Codebase with Tuist</a>. Asana Blog.</li>
+    <li id="f3">Tom Husson. <a href="https://www.aboutwayfair.com/tech-blog/app-modularization-at-wayfair-how-we-unlocked-our-code-and-android-and-ios-teams-at-scale">App Modularization at Wayfair</a>. Wayfair Tech Blog, 2021-07.</li>
+    <li id="f4">Vedran Burojevic. <a href="https://vburojevic.dev/blog/modular-ios-apps-spm">Modular iOS apps with Swift Package Manager: real boundaries, real build times</a>. 2026-07.</li>
+    <li id="f5">Tuist. <a href="https://tuist.dev/en/docs/guides/features/projects/tma-architecture">The Modular Architecture (TMA)</a>. Tuist Docs.（前身 µFeatures）</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。模块化的分数藏在边界与度量里，不在模块数量里。",
+  cards: [
+    {
+      title: "第一刀切哪",
+      context: "40 万行巨石、12 人 3 个 squad、增量构建 8 分钟。排期会上三个提议：按层横切三大模块（UI / 网络 / 数据）；先抽基建（日志、埋点、设计系统）；把「搜索」整个 feature 纵切出去。",
+      options: [
+        { label: "基建叶子先行", verdict: "good",
+          why: "日志、埋点、设计系统这类基建<strong>边界清晰、上游依赖少、全库受益</strong>——Wealthfront 已抽出的 8 个模块全是这类代码；每抽一个，Emitting Module 的成本就降一截。这也是第 4 课首发波铺路的模块版：先修路，再搬家。" },
+        { label: "纵切扇入最低的 feature", verdict: "ok",
+          why: "Asana 的 Inbox 准则：调别人多、被别人调少——扇出高扇入低，改动不牵连重建别人。方向对，但「搜索」通常被首页等大量调用（扇入高），<strong>先跑依赖图算扇入再定</strong>，别凭印象选。" },
+        { label: "按层横切三大模块", verdict: "bad",
+          why: "每个 feature 从此要 import 三个层——横向耦合被制度化，图「只告诉你 codebase 拥有些名词」（Vedran）；这正是 Wayfair 第三反模式的起点：底层横向依赖把 feature 解耦整个短路。三大横切块还会各自长成小巨石。" }
+      ],
+      source: { label: "Wealthfront：基建先行的 8 个模块", url: "https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/" }
+    },
+    {
+      title: "utils 的引力",
+      context: "模块化推进三个月，SharedUtils 模块以每周 10 个文件的速度增长：不知道归属的扩展、三个 squad 各自的临时 helper 都往里扔。有人顺势提议：把所有网络模型也集中成一个 NetworkModels 模块，「省得各处重复定义」。",
+      options: [
+        { label: "冻结 SharedUtils，存量逐批迁出", verdict: "good",
+          why: "Wayfair 的学费：共享模块=共享所有权=无人拥有；它住依赖树根部，<strong>任何变更触发全 App 大重建</strong>，越迁越大。动作：新代码必须找到 feature 归属、进 utils 要架构评审（配额制）、存量按使用方逐批迁出——「起步诱人、长期复杂度与无主状态盖过收益」是原文结论。" },
+        { label: "指定 owner + 每月清理日", verdict: "ok",
+          why: "有限治理好过无主状态，至少出问题知道找谁。但「共享=无主」是结构性问题，靠打扫解决不了——清理日扫掉的是文件，扫不掉依赖树根部的重建爆炸半径。要配冻结机制才闭环。" },
+        { label: "顺势集中 NetworkModels", verdict: "bad",
+          why: "Wayfair 原文翻车项：所有网络模型集中一处而非与 feature 同址——Product 变成多 feature 用例并集的巨类，隐藏共享逻辑跨 App 引爆，还拖死 Instant Apps。<strong>集中网络模型是 SharedUtils 错误的放大版</strong>，粘上「模型层」的牌子并不会更正确。" }
+      ],
+      source: { label: "Wayfair：共享模块与网络模型之痛", url: "https://www.aboutwayfair.com/tech-blog/app-modularization-at-wayfair-how-we-unlocked-our-code-and-android-and-ios-teams-at-scale" }
+    },
+    {
+      title: "工具选型",
+      context: "团队 8 人，pbxproj 冲突每周两次，增量构建 6 分钟。有人推荐 Bazel（「Google 都在用」），有人推荐 Tuist，也有人说 Xcode GUI 加 target 就够了、别引新工具。",
+      options: [
+        { label: "按痛点选 XcodeGen 或 Tuist", verdict: "good",
+          why: "你的痛点是 pbxproj 冲突与构建慢——两个工具都让工程文件变成声明式的再生成产物，冲突从根上消失。Asana 横评的判据照抄：<strong>开发者体验第一</strong>，其次采用成本与可回退性（Tuist 产物是标准工程，随时回退到 check-in）。Wealthfront 选 XcodeGen 的理由与你的痛点完全同构。" },
+        { label: "原生 SPM 本地包起步", verdict: "ok",
+          why: "零新工具、可试水——但 Asana 原型后放弃：手写 Package.swift 与 GUI 同样易错、重复无法共享、编译错误难追根因。可以起步，<strong>但要设评估期</strong>（比如两个月、五个模块以内），到期按判据复盘再定。" },
+        { label: "直接上 Bazel", verdict: "bad",
+          why: "Asana 评估过并放弃：重量级、全新心智模型、断点工作流被破坏。8 人团队背这套成本，构建收益大概率覆盖不了——<strong>工具为痛点服务，不为简历服务</strong>。Bazel 只在规模与远程缓存需求真正压过心智模型成本时成立。" }
+      ],
+      source: { label: "Asana：四选项横评", url: "https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist" }
+    },
+    {
+      title: "同址还是拆开",
+      context: "依赖图评审发现 Payment 和 Order 两个模块几乎总在同一个 PR 里变更（时间耦合 0.9），接口处还有循环依赖的苗头。架构组两个声音：合并成一个模块；用接口模块拆环、保持两个模块。",
+      options: [
+        { label: "先合并——边界要交租", verdict: "good",
+          why: "Vedran 的review 问题原话：<strong>「如果这两个模块总在同一个 PR 里改，为什么分开？」边界要交租（boundaries should earn rent）</strong>。时间耦合 0.9 是最强的合并信号（第 2 课工具在此刻兑现）；硬拆出来的接口层只会成为下一个 SharedUtils。合并后若真出现独立演化需求，再拆不迟。" },
+        { label: "接口模块拆环（TMA 式）", verdict: "ok",
+          why: "Asana 用 Interface/Implementation 分离解过 Project 与 Task 的循环依赖，Tuist 的 TMA 把它制度化为五 target 模式——技术上成立。但前提是真的有独立演化需求（不同 squad 拥有、不同发版节奏）；只有时间耦合 0.9 的话，拆出来的是 ceremony，不是边界。" },
+        { label: "保持现状，约定别互相调用", verdict: "bad",
+          why: "用约定代替结构，等于把边界交还给纪律——巨石时代「人人都管住自己」的老路。Wayfair 把依赖规则<strong>编进构建</strong>（违规即挂）才守住了分层；iOS 对应做法是 CI 里跑依赖图检查，而不是靠 code review 的善意。" }
+      ],
+      source: { label: "Vedran：边界交租与一分钟图", url: "https://vburojevic.dev/blog/modular-ios-apps-spm" }
+    },
+    {
+      title: "度量门禁",
+      context: "模块化半年，新模块 14 个，但团队抱怨「构建没变快，Package.swift 倒是要改一堆」。仪表盘：改一行 feature 的增量构建只从 6 分钟降到 5 分半。有人在群里说「看来模块化没用」。",
+      options: [
+        { label: "停下切分，先测量诊断", verdict: "good",
+          why: "Vedran：坏切分能让全量更差、增量毫无改善——<strong>先诊断再继续切</strong>：哪个高频变更的模块住在了依赖树根部？公共面是否过大（EveryoneImports 它）？按「最小重建面」重排下一波，把不交租的模块合并。目标从来不是最多模块，是日常修改的最小重建面。" },
+        { label: "继续切，但每模块加门禁", verdict: "ok",
+          why: "把度量变成制度是对的：每模块进主干必须附构建前后对比、增量构建时长进 CI 指标、循环依赖数恒为零。但「继续切」的前提是先确认现在的切法方向没错——门禁防新债，治不了存量误切。" },
+        { label: "切更细，加速推进", verdict: "bad",
+          why: "「切得越细构建越快」是迷思：每个边界都有成本（manifest、索引、包解析、公共面），sprawl 的症状就是「为一个屏幕要依赖六个小模块」「挪一个类型要改一堆 manifest」。方向错了加速只会错得更快——<strong>先测量，再动刀</strong>。" }
+      ],
+      source: { label: "Vedran：度量先于假设", url: "https://vburojevic.dev/blog/modular-ios-apps-spm" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。模块化的分数藏在边界与度量里。",
+  questions: [
+    {
+      q: "Wayfair 模块化翻车的首要反模式是什么？",
+      options: [
+        "按功能竖切的模块",
+        "分层规则过于严苛",
+        "共享资源工具模块",
+        "模块数量切得太少"
+      ],
+      answer: 2,
+      why: "共享资源 / utils 模块：共享所有权=无人拥有，住依赖树根部导致<strong>任何变更触发全 App 大重建</strong>，越迁越大（§4）。按功能竖切是他们做对了的；集中网络模型与底层横向依赖是另外两条反模式。"
+    },
+    {
+      q: "Asana 选 Inbox 作为首个 feature 模块的依据是什么？",
+      options: [
+        "它调别人多被调最少",
+        "它调别人少被调最多",
+        "代码行数在全库最少",
+        "界面逻辑最简单可测"
+      ],
+      answer: 0,
+      why: "原文：<strong>Inbox 调别人的代码很多，但很少有别的东西调 Inbox</strong>——扇出高、扇入低，改它不牵连重建别人，是验证假设的完美试金石；结果增量构建从 30–50 秒降到 4 秒（§3）。"
+    },
+    {
+      q: "Wealthfront 评估后选定的模块化路线是哪条？",
+      options: [
+        "纵切按功能的路线",
+        "横切按层次的路线",
+        "全库单模块的路线",
+        "混合式的模块路线"
+      ],
+      answer: 3,
+      why: "对照过 vertical slice 与 horizontal（模块化巨石）后选 <strong>hybrid</strong>：共享基建住核心层本地 SPM 包、feature 过渡期留在主 target、App 壳用 DI 装配（§2）。首刀全是边界清晰的基建叶子。"
+    },
+    {
+      q: "模块化的度量门禁里最该盯的数字是什么？",
+      options: [
+        "模块数量的增长曲线",
+        "常规修改的增量构建",
+        "公共接口的数量占比",
+        "第三方依赖的版本数"
+      ],
+      answer: 1,
+      why: "Vedran：<strong>最重要的数字是常规修改的增量构建时长</strong>——开发者每天感受它几十次；目标是日常工作的最小重建面，不是最多的模块。模块数、公共面、依赖数是手段指标，不是目标本身（§5）。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

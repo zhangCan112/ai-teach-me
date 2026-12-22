@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 6 课 · 多 Agent 编队（下）：train、队列与无孤儿工作</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 6 课 · 约 20 分钟</span>
+  <h1>多 Agent 编队（下）：merge train、队列与无孤儿工作</h1>
+  <p class="lede">上一课讲了"人怎么组织"。本课讲"活怎么流动"：合并如何排队、队列如何清空、以及 gstack 花最大篇幅防守的一个敌人——<strong>滞留的工作</strong>。读完你会发现：并行系统真正的风险不是干活太慢，而是<strong>干完的活没人管</strong>。</p>
+
+  <h2>一、一句话模型，和它背后的敌人</h2>
+  <p>官方把整个编队模型压成一段话，值得整段背诵：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-model-in-one-paragraph">[captain.md · The model in one paragraph]</a></p>
+  <blockquote>"Lane 在自己的分支和机器上构建。Lane 的工作结束于一个<strong>未盖章的 READY</strong>。Controller 校验这个块，把 READY 批量装进<strong>一列 merge train</strong>，在 train 头上读<strong>一次</strong>全量门控，然后逐 slot 合并：叫号 → lane 应声盖章 → controller 验证树 → 以预期的 head 合并 → 再验证。红了的 train 只在红用例上二分、至多重建一次。<strong>任何东西都不靠重跑变绿</strong>（nothing is retried into green）。"</blockquote>
+  <p>注意最后一句。它和第 4 课"到 cap 不许重跑改结论"是同一个世界观在运维层的投影：<strong>重跑是测量学的死敌，也是运维学的死敌</strong>。</p>
+
+  <h2>二、Merge train：一列火车，一次全量门控</h2>
+  <p>全量付费门控（full gate）很贵。如果 5 个 READY 的 PR 各自跑一次，就是 5 份钱；而且 base 在移动，每个 PR 各自的绿也会被后来的合并作废。train 的解法：</p>
+  <table>
+    <tr><th>步骤</th><th>谁</th><th>做什么</th></tr>
+    <tr><td>1</td><td>lane</td><td>跑完 /gstack-ship，发 READY 块（含 pin SHA、SHIP_RECEIPT、Unverified 行——第 3 课内容）</td></tr>
+    <tr><td>2</td><td>controller</td><td>校验块（缺项退回，<strong>绝不进 train</strong>）；把多个 READY 装成一列 train</td></tr>
+    <tr><td>3</td><td>controller</td><td>在 train 头（全部 slot 合并后的树）上跑<strong>一次</strong>全量门控</td></tr>
+    <tr><td>4</td><td>controller → lane</td><td>逐 slot 叫号；lane <strong>应声盖章</strong>（stamp：只碰版本文件，stamps only）</td></tr>
+    <tr><td>5</td><td>controller</td><td>验证树 → 以 <code>--match-head-commit</code> 合并 → 再验证</td></tr>
+  </table>
+  <p>两个失败处理规则：</p>
+  <ul>
+    <li><strong>红了怎么办</strong>：只在红用例上二分（bisect on its red cases），找出肇事的 slot，剔掉它，<strong>至多重建一次</strong>。不是无限重跑。</li>
+    <li><strong>不重跑成绿</strong>：flaky 重跑只有一次、必须同树、必须记账（flaky 台账）；第二次就是真失败。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-daily-flaky-pass">[captain.md]</a></li>
+  </ul>
+
+  <h2>三、清空队列：完成 ≠ 落地</h2>
+  <p>这是本课最实用的一节。官方用一次真实事故立规矩：2026-11-22，两个仓库分别积压 22 和 21 个"已完成"的 PR，其中 gstack 的被一个过期的 land lock 卡了数小时。Owner 的裁决原话："今天修掉，并立一个常设流程，让它在<strong>这个项目和每一个编队</strong>里都不再堆积。"<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#drain-the-queue">[captain.md · Drain the queue]</a></p>
+  <p>为什么"完成的 PR"是危险品？<strong>main 在它脚下移动</strong>：冲突出现、评审过期、lane 闲着没事干。一个完成但滞留的 PR，每天都在贬值。</p>
+  <p>于是立了两条常设规则：</p>
+  <ul>
+    <li><strong>每次唤醒都数队列</strong>：一条命令输出 <code>QUEUE_COUNT:</code>。当<strong>完成的 PR 超过 6 个</strong>，或<strong>任何一个等了 24 小时以上</strong>，命令打印 <code>DRAIN:</code>——意思是：本轮必须清队列，之后才准开新活。</li>
+    <li><strong>两条落地通道</strong>：
+      <ol>
+        <li><strong>低风险 PR 单独落</strong>——前提是仓库通过过一次计时<strong>回滚演习</strong>（revert drill：main 红了能在 30 分钟内回滚肇事者）。低风险的硬定义：不碰迁移、依赖、CI、安全、用户数据、钱、以及任何会翻转的默认值。</li>
+        <li><strong>高风险 PR 打包成 3–6 个的 bundle</strong>——一个集成 lane 把它们的分支合到一个 bundle 分支，开一个 PR 点名每个成员；这个 bundle 只跑<strong>一次</strong> /gstack-ship、一次全量 CI、一次落地。bundle 里谁的部件红了谁退场回炉，其余照常落。bundle 只活到落地为止，<strong>绝不允许常设合并分支</strong>（一个坏 PR 能毒死整个常设分支）。</li>
+      </ol>
+    </li>
+  </ul>
+  <blockquote>设计洞察：<strong>"低风险"是被演习证明的能力，不是自我评估</strong>。你说你的 PR 低风险，可以——先让全仓库赢一次回滚演习，之后才获得单独落地的资格。</blockquote>
+
+  <h2>四、无孤儿工作（No orphaned work）</h2>
+  <p>第二个真实事故：2026 年 11 月，gbrain 的队列涨到 <strong>220 个开放 PR</strong>，部分原因正是孤儿工作——八列 train 和一个完成的功能<strong>躺了 1 到 8 天没人认领</strong>，变陈旧、冲突，开始像垃圾。根因：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#no-orphaned-work">[captain.md · No orphaned work]</a></p>
+  <blockquote>"一个 PR 或 issue 的所属线程被归档后，就<strong>没有东西能唤醒任何人</strong>了。CI、评审和合并只唤醒打开 PR 的那个线程；而'当 X 发生时启动接班者'这类笔记成真时，什么都不会响。"</blockquote>
+  <p>防守规则逐条：</p>
+  <ul>
+    <li><strong>R91：永不归档持有开放 PR 的线程</strong>。宁可让它闲着。工作必须转移时，<strong>先启动接班者</strong>并让它订阅所有开放 PR——接班者的存在永远不能成为归档的理由。</li>
+    <li><strong>时钟跟着工作走</strong>：接班简报必须列出旧线程持有的<strong>每一个</strong> wait、watch、webhook 和自动化任务，由接班者逐一重新注册并确认后，旧线程才能取消自己的——因为归档线程会暂停它的自动化。这里有三个真实翻车案例：归档暂停了一次性自动化；被其他唤醒打断的定时等待再也没回来；一个迟到 7 小时的唤醒让 VM 收割机吃掉了一次运行的台账。</li>
+    <li><strong>归档必须过检查</strong>：<code>gstack-archive-check thread</code> 从 GitHub 重读线程持有的每个 PR，有开放的就拒绝——且<strong>失败关闭</strong>：读取陈旧、截断、不可读也一律拒绝。拒绝时自动打印交接桩（每个开放 PR 的分支、head、CI 状态）供接班简报粘贴。</li>
+    <li><strong>触发器永不只活在笔记里</strong>："接班者在 X 之后接手"这种触发条件，必须写在<strong>由活线程持有的 issue</strong> 上，绝不能只躺在 NOTES.md 里——日志不会唤醒任何人。</li>
+    <li><strong>每日扫描孤儿</strong>：每次唤醒列出"所属线程已归档的开放 PR""没有活 owner 的 issue""5 天无裁决的外部 PR"，逐个重新认领。<strong>任何东西都不因为"太旧"而关闭</strong>。</li>
+    <li><strong>关闭只有三种合法理由</strong>：landed（附合并提交链接）、superseded（附替代品链接）、dropped（引用决策原文，且若是搁置的尝试，必须先写复盘文档——"Write it up before you shelve it"）。其余一律算抢救对象，由活 owner 在下一波重建。</li>
+  </ul>
+
+  <h2>五、收尾再开工（Finish before starting）</h2>
+  <blockquote>当仓库队列里<strong>超过 10 个已完成的 PR</strong>（绿、已评审、只差合并）等待时，Captain 不启动任何新的修复线程——先合并或关闭存量。只按 landed / superseded / dropped 三种理由关闭。豁免：严重热修（安全、数据丢失、红 main、安装损坏）。<br>为什么：一个等待中的完成 PR 会变陈旧、冲突；每个新修复线程都往一个<strong>没人清理的队列</strong>里再添一件。 <a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#finish-before-starting">[captain.md]</a></blockquote>
+
+  <h2>六、Lane 保有 PR 直到终点</h2>
+  <p>配套的最后一条：lane 持有自己的 PR 直到它合并或关闭，<strong>交接只发生在那个边界上</strong>，绝不因为 token 计数在 PR 中途换线程。原因写在数字里：一个 PR 曾在 8 小时里换了 4 个线程（约 103k credits）——每次交接都唤醒 controller（其 token 价格约是 lane 的 1.7 倍），而<strong>孤儿 PR 正是从交接缝隙里出生的</strong>。它最后还是个 draft。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#lane-context">[captain.md · Keep the PR to the end]</a></p>
+
+  <h2>七、统一的世界观 + 移植五张卡</h2>
+  <p>本课所有规则其实在防守同一个敌人：<strong>滞留（dwell）</strong>。完成的 PR 滞留会腐烂；线程持有者消失会孤儿化；重跑排队会假绿；bundle 分支常设会中毒。gstack 的编队层没有一条规则是关于"怎么干活更快"的——全部是关于"怎么让干完的东西<strong>持续、可追溯地流到终点</strong>"。</p>
+  <ol>
+    <li><strong>定义"完成"时要区分"完成"与"落地"</strong>：你的系统里，工作的终点是合并/发布/被使用，不是"跑完了"。度量滞留时长（最老的、等了 24h 的），而不是平均吞吐。</li>
+    <li><strong>批量门控</strong>：多个工作合并成一批过一次昂贵验证，红的按用例二分、至多重建一次。</li>
+    <li><strong>不重跑成绿</strong>：重跑至多一次、同树、记账；第二次是真失败。</li>
+    <li><strong>所有权要"可唤醒"</strong>：任何工作必须挂在一个活着的、能被事件唤醒的所有者上；交接时把<strong>所有等待句柄</strong>（定时器、监听、自动化）显式移交并确认，交接用失败关闭的检查程序守门。</li>
+    <li><strong>新活的闸门是队列状态</strong>：积压超阈值，先清存量再开工——吞吐的自我调节写进协议，不靠人自觉。</li>
+  </ol>
+
+  <h2>八、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>模型一句话：lane 止于未盖章的 READY；controller 校验、装 train、在 train 头跑一次全量门控、逐 slot 叫号合并；红了只在红用例二分、至多重建一次。</li>
+    <li>"完成"是危险品：队列 &gt;6 个完成 PR 或有人等了 24h 就必须清队列；低风险单独落（资格由回滚演习证明）、高风险 3–6 打包、bundle 绝不常设。</li>
+    <li>无孤儿工作：R91 永不归档持开放 PR 的线程；时钟（所有等待句柄）跟着工作走；归档过失败关闭的检查；触发器写在 issue 上而非笔记里；关闭只有 landed / superseded / dropped 三种。</li>
+    <li>收尾再开工：积压超 10 个就不开新线程；lane 保有 PR 到合并——交接发生在边界，交接缝隙正是孤儿 PR 的出生地。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>精读 <a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#drain-the-queue">captain.md 的 Drain the queue 与 No orphaned work 两节</a>（约 15 分钟）。读的时候拿你自己的场景对照：<strong>你的系统里"完成但滞留"的东西长什么样？是分支、工单、还是某个会话？谁在数它？</strong></p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想深挖 merge train 的 stamp 机制，或者聊"你的系统里什么叫一个 slot"，直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 7 课 · 本地实践</strong>：不买 Capy 也能跑编队——gstack-crew 用 git worktree + 花费上限 + 超时把并行装进一台笔记本，以及它的四条硬安全边界。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 6 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: 'merge train 省钱省时间的关键机制是：',
+    options: ['跳过测试直接合并', '把多个 READY 的 PR 装成一列，在 train 头（合并后的树）上只跑一次全量门控，然后逐 slot 叫号盖章合并', '让所有 lane 共享同一个分支', '用便宜的模型跑门控'],
+    answer: 1,
+    explain: '全量付费门控很贵且 base 在移动：各自跑会付 N 份钱、各自的绿还会互相作废。train 在最终树上一次门控；slot 合并时逐个验证树、以 expected head 合并、再验证。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-model-in-one-paragraph">captain.md</a>'
+  },
+  {
+    q: '"nothing is retried into green"（不重跑成绿）的完整规则是：',
+    options: ['测试失败永远不能重跑', 'flaky 重跑至多一次、必须同一棵树、必须记入台账；第二次出现就是真失败', '失败后换一个模型重跑', '失败后跳过该用例继续'],
+    answer: 1,
+    explain: '重跑有且只有一次机会，且三个条件缺一不可：一次、同树、记账。这防止"反复重跑直到碰运气变绿"的假绿。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#the-daily-flaky-pass">captain.md</a>'
+  },
+  {
+    q: '一个 PR 想走"低风险单独落地"通道，前提条件是：',
+    options: ['PR 很小', '作者自称低风险', '整个仓库已通过一次计时的回滚演习（revert drill），且 PR 不碰迁移/依赖/CI/安全/用户数据/钱/翻转的默认值', 'CI 全绿即可'],
+    answer: 2,
+    explain: '"低风险"是被演习证明的仓库能力，不是 PR 作者的自我评估。回滚演习 = main 红了能在 30 分钟内回滚肇事者。bundle 通道里的 PR 才用得上"打包 3-6 个一起过一次全量 CI"。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#drain-the-queue">captain.md · Drain the queue</a>'
+  },
+  {
+    q: '"无孤儿工作"规则的根源性观察是：',
+    options: ['线程太多了', '一个 PR 的所属线程被归档后，就没有东西能唤醒任何人——CI/评审/合并只唤醒打开 PR 的线程，笔记里写的触发条件成真时什么都不会响', 'PR 太多会撑爆数据库', 'agent 会忘记关闭 issue'],
+    answer: 1,
+    explain: 'gbrain 队列涨到 220 个开放 PR 的部分根因：八个 train 和一个完成的功能躺 1-8 天无人认领。防守：R91 永不归档持开放 PR 的线程；接班者先订阅所有等待句柄再交接；触发器写在活线程持有的 issue 上而非笔记里；每日扫描孤儿。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#no-orphaned-work">captain.md</a>'
+  },
+  {
+    q: 'lane 要把自己持有的 PR 一直保留到合并或关闭，主要原因是：',
+    options: ['礼貌问题', 'token 计数不重要', '每次交接都唤醒昂贵的 controller，而孤儿 PR 正是从交接缝隙里出生的——有个 PR 在 8 小时换 4 个线程、花约 103k credits，最后还是 draft', '线程数量有限制'],
+    answer: 2,
+    explain: '"Keep the PR to the end"：交接只发生在边界（合并/关闭），绝不因 token 计数中途换人。半途的数字原因写在 captain.md 的 lane context 一节。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#lane-context">captain.md</a>'
+  }
+]);
+</script>
+</body>
+</html>

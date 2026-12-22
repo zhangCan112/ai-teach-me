@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 课 · 建造类 Playbook 逐个精读</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 5 课 · 约 25 分钟</span>
+  <h1>建造类 Playbook 逐个精读：先钉事实，再做改动</h1>
+  <p class="lede">第 2 课学了骨架，这一课把"动手改东西"的八个 playbook 逐个拆开：Bug fix、Feature、Refactoring、Perf issue、Hillclimb、Prototype、Runtime/Trace forensics、Visual parity。重点看每个剧本<strong>先钉住什么事实、闸门设在哪、要什么证据、教了什么思想</strong>。原文全文地图见 <a href="../reference/0002-playbook-handbook.html">Playbook 手册</a>。</p>
+
+  <h2>一、先看一张闸门地图</h2>
+  <table>
+    <tr><th>剧本</th><th>第一步先拿到的"既成事实"</th><th>核心闸门</th><th>完成的定义</th></tr>
+    <tr><td>Bug fix</td><td>亲手复现的坏行为</td><td>二分定位到唯一幸存机制（运行时证据）→ 同界面通过</td><td>逐字失败→通过输出</td></tr>
+    <tr><td>Feature</td><td>命名数据形状 + 吞吐检查点</td><td>architect 定形 →（多形状强制 arena）→ 真实界面验证</td><td>选择与理由 + 检查点</td></tr>
+    <tr><td>Refactoring</td><td>行为契约 pin（测试/快照/harness）</td><td>pin 先于结构 → 先减后加 → 证明行为未变</td><td>pin + 等价证明 + 读者负担 delta</td></tr>
+    <tr><td>Perf issue</td><td>过检的基线 trace</td><td>七条口诀从便宜到贵 → 修复后同口径复测</td><td>baseline、post-fix、delta、产物路径</td></tr>
+    <tr><td>Hillclimb</td><td>冻结的测量 harness + 基线</td><td>一次一假设、留或回滚、每轮记日志</td><td>指标/目标、留弃次数、decision.tsv</td></tr>
+    <tr><td>Prototype</td><td>要定的那<strong>一个</strong>决策</td><td>丢弃物放隔离目录 → 用观察代替断言</td><td>变体、证据、推荐、scratch 路径</td></tr>
+    <tr><td>Runtime forensics</td><td>活进程的真实信号</td><td>缩减发现 → 证明机制 → 映射源码</td><td>信号、机制、源码位置、产物路径</td></tr>
+    <tr><td>Trace forensics</td><td>可查询的 artifact（如 sqlite）</td><td>把热帧映射回源码才算诊断</td><td>artifact、发现、源码、是否配对确认</td></tr>
+    <tr><td>Visual parity</td><td>改动前截好的视觉基线</td><td>image diff 非零即失败；不许动基线</td><td>每组件 diff 结果</td></tr>
+  </table>
+
+  <h2>二、Bug fix：把修 bug 变成科学实验</h2>
+  <p>所有权："You own this task. Plan, review, verify." 实现下放，负责不放。核心理念只有两句，值得背下来：</p>
+  <div class="prompt">Be scientific. <span class="hl">Every shipped line traces to runtime evidence.</span> Belt-and-suspenders that "might help" is a hypothesis, not a fix. It does not ship. When evidence refutes a hypothesis, revert what it motivated. <span class="hl">The smallest change the evidence justifies ships, nothing more.</span></div>
+  <ol class="small">
+    <li><strong>Reproduce it yourself on the matching surface.</strong> 即使用户协议说"让用户复现"，也先用 control 技能自己驱动到极限；不能直接复现就合成触发、收紧条件或插桩直到它触发。只在有具体理由接触不到目标时才问用户。</li>
+    <li><strong>Binary-search the cause.</strong> 列出候选假设，逐一排除到只剩一个；每次取"砍掉最多剩余问题空间"的二分，拿运行时证据。用受影响子系统的 trace 和 <code>/why</code>（回归历史）播种假设。状态不清就插桩日志读真实运行态，"Don't guess." 在进入第 3 步 <code>architect</code> 或 <code>interrogate</code> 扇出之前，先用运行时证据确认幸存的<strong>机制</strong>。</li>
+    <li><strong>Plan the fix.</strong> 跨函数边界先 <code>architect</code>；把实现交给子代理（bug-fix 角色模型），范围写具体。</li>
+    <li><strong>Verify on the same surface.</strong> 原始复现现在通过。"Inconclusive" 或错界面不算通过，要标出来。单测只显示分支行为，不证明 bug 消失。</li>
+    <li><strong>Stage the commits.</strong> 失败复现先于修复进入 git 历史；有便宜本地测试路径时按 <code>/tdd</code> 的节奏；贵、集成重、不清楚就跳过。</li>
+    <li>走 Opening a PR。</li>
+  </ol>
+  <div class="what-teaches"><strong>教了什么：</strong>① "可能有用"的保险带式改动是假设，不是修复；② 被证据推翻的改动要回滚，不留着"万一有用"；③ 最小由证据决定；④ 验证必须在同界面；⑤ 让 git 历史自己证明——先红后绿。</div>
+
+  <h2>三、Refactoring：先钉契约，再动结构</h2>
+  <p>所有权："You own the contract. The structure changes. The behavior does not." 八步可以压成五拍：</p>
+  <ol class="small">
+    <li><strong>Pin the behavior contract first.</strong> 写 characterization test、快照或等价性 harness 固定当前行为；没覆盖就先写 pin。<strong>"Type check and lint are not a pin."</strong></li>
+    <li><strong>Name the structure the code is missing</strong>（<code>model-the-domain</code>）；"Boring code stays when the shape is already clear and local." 重塑必须删分支或让非法状态不可表示，<strong>不是加间接层</strong>。</li>
+    <li><strong>Name the target shape.</strong> 今天从零重建会是什么布局/类型/调用图（<code>foundational-thinking</code>、<code>redesign-from-first-principles</code>）；跨边界先 <code>architect</code>。</li>
+    <li><strong>Subtract before you add</strong>（删死代码、并单调用者包装、去冗余校验；<code>subtract-before-you-add</code>），到目标形状的<strong>最小</strong>改动才上线（<code>laziness-protocol</code>）；"可能有用"的顺手清理回滚。移动要小步保 pin 绿；API 重塑同一波迁移所有调用者并删旧 API，无兼容垫片、无双路径；改名逐个核对实际文件。</li>
+    <li><strong>Prove unchanged on the real artifact</strong>（新旧输出 diff、回放基线、同界面 smoke），然后<strong>确认值得留</strong>：成功标准是读者负担下降（<code>minimize-reader-load</code>），哪里都没降就回滚；最后小提交（减法 → 重塑 → 清理）+ PR。</li>
+  </ol>
+  <div class="what-teaches"><strong>教了什么：</strong>重构是带证明的受控实验：先固定"不变的行为"，再让结构变；先减法；同波删旧 API 不养兼容层；唯一成功标准是读者更轻松（"the diff does not lower reader load somewhere, revert it"）。</div>
+
+  <h2>四、Perf issue 与 Hillclimb：量出来、一次一个假设</h2>
+  <h3>Perf issue</h3>
+  <p>所有权："You own the measurement story." 先抓基线 trace 并过 <code>/benchmark-checklist</code>（之后每个数字也过），不先跑过就不许宣称性能上限。然后按<strong>性能口诀从便宜到贵</strong>想：</p>
+  <div class="prompt">1. <span class="hl">Don't do it.</span>        Stop work whose result nothing uses rather than cheapening it.
+2. <span class="hl">Do it, but don't do it again.</span>
+3. <span class="hl">Do it less.</span>
+4. <span class="hl">Do it later.</span>
+5. <span class="hl">Do it when they're not looking.</span>
+6. <span class="hl">Do it concurrently.</span>
+7. <span class="hl">Do it cheaper.</span>
+
+When an earlier mantra meets the target, stop.</div>
+  <p>然后按 trace 规划修复（跨边界先 architect）、委派实现、审 diff、抓修复后 trace、解析对比 artifact（JSON→sqlite、diff），把测量写进 PR。Reply 契约：baseline、post-fix、delta、artifact path。</p>
+
+  <h3>Hillclimb（持续爬坡）</h3>
+  <p>所有权："You own the metric and the experiment's integrity." 核心纪律：<strong>"one change, one measurement, keep or revert. Never stack untested changes, and never claim a win from code inspection."</strong></p>
+  <ul class="small">
+    <li><strong>接地与定目标：</strong>没有 case 能复现用户抱怨就先修 repro；定一个指标、方向、可判定的停止谓词（<strong>目标 + 尝试下限</strong>，防止一口气撞大运就停）。</li>
+    <li><strong>造量具并冻结：</strong>证明 harness 灵敏度（对比不同工作量），打印错误数与工作量计数；过 benchmark-checklist 后冻结；记录基线与回归门禁全绿。</li>
+    <li><strong>决策日志：</strong><code>decisions.tsv</code>，每次尝试一行（假设、改动、before/after/delta、tests、verdict、note），每轮前先读。</li>
+    <li><strong>循环：</strong>一次一个具体机制假设 → 子代理实现（并行则各用独立 worktree）→ 冻结 harness 前后测 + 回归门禁 → 跨过噪声且门禁绿才接受，否则<strong>完整回滚</strong> → 每个接受的修复一个 commit → 留或回滚都记一行。</li>
+    <li><strong>撞平台期不许停</strong>（换类别、合并近失、更激进的思路）；正确性与简单性高于数字；谓词达成或剩余想法边际收益太低才停；<strong>绝不为了达标放松谓词</strong>。</li>
+  </ul>
+  <div class="what-teaches"><strong>教了什么：</strong>把优化变成可重复实验：冻结量具、单变量、接受或回滚、留日志；"一次只改一个、量一次、留或退"是抵抗"堆一堆未验证改动"的唯一办法。</div>
+
+  <h2>五、Feature：先命名数据形状，再写吞吐检查点</h2>
+  <p>所有权："You own the design. Plan, review, verify." 八步里最特别的是第 3、4 步：</p>
+  <ol class="small">
+    <li>追踪受影响子系统 → ② <code>architect</code> 定型。</li>
+    <li><strong>把吞吐检查点写成四条 todo</strong>（不适用也保留并写 <code>n/a: &lt;reason&gt;</code>）：<em>Blocking first steps</em>（闸门先于扇出）；<em>Independent workstreams</em>（不相交的文件/服务/层才并行，共享写串行）；<em>Shared mutable state</em>（默认拆目标，只有真不变量才串行化）；<em>Smallest safe decomposition</em>（一个 worker 最好时说为什么）。</li>
+    <li><strong>委派时给数据形状与组织方式</strong>（<code>principle-model-the-domain</code>：状态机替代散落布尔、表/注册表替代分支、类型模型替代重复形状假设）+ 文件路径 + 验收标准。<strong>实现存在多种合理形状时强制走 <code>arena</code></strong>（错误处理、抽象层、测试结构都算）——"Mandatory: no skip-with-reason escape, and Laziness Protocol does not override it (the gain is review separation, not lines saved)."</li>
+    <li>真实界面验证 → 小而有顺序的提交（<code>sequence-verifiable-units</code>）→ 设计有争议就 <code>interrogate</code> → Opening a PR。</li>
+  </ol>
+  <div class="what-teaches"><strong>教了什么：</strong>① 写代码前先给数据形状起名；② 并行不是免费的——先列阻塞步骤，再找独立工作流，共享状态先拆；③ 多有效设计时强制比稿，不让第一个想法锁死形状。</div>
+
+  <h2>六、Prototype、取证与视觉对齐（三个"特殊兵种"）</h2>
+  <div class="card">
+    <h4>Prototype：唯一反转"最小改动"的剧本</h4>
+    <p class="small">"Speed over polish, code quality does not matter, no planning. The rigor is in picking the right design cheaply." 先界定<strong>那一个决策</strong>（没决策就没有原型）；设计空间开放时找参考、让用户先选方向；在隔离 scratch 目录用最轻的栈造丢弃物；多方案放<strong>一个切换器</strong>后；用观察验证（视觉截图/交互，行为与时序打日志、看渲染）；交付<strong>决策 + 丢弃物</strong>与推荐，交 Feature/architect 做真实现。<strong>教了什么：</strong>原型是在用能跑的观察替代抽象争论；严谨放在"选对方向"。</p>
+  </div>
+  <div class="card">
+    <h4>Runtime forensics / Trace forensics：先拿证据再谈机制</h4>
+    <p class="small"><strong>Runtime：</strong>"Instrument the live process, don't theorize from source." 活进程抓 CPU profile / heap snapshot / CDP trace → 子代理把 artifact 缩成冒烟枪（大文件不进主上下文）→ 用 CDP eval 插桩或热修证明机制 → 映射到源码；只交诊断不修。 <strong>Trace：</strong>artifact 是固定数据集，先变成可查询形式（sqlite，一行一个 sample/frame/node）再读；热帧必须映射到文件、符号、行号才算诊断；没有源码符号就明说。<strong>教了什么：</strong>诊断禁止"读源码猜"；数据先结构化再读；诚实标注是"确认原因"还是"最强假设"。</p>
+  </div>
+  <div class="card">
+    <h4>Visual parity：基线即规格</h4>
+    <p class="small">"You own pixel-exact equivalence. The baseline is the spec. You do not touch it." 迁移前先截基线（各状态 + 目标实现）；写死反捷径条款（不改 harness、不动基线、不为通过 diff 重构组件）；一次迁一个组件（共享原语先迁，并行各用 worktree）；image diff 非零即失败，<code>/loop</code> 到零。<strong>教了什么：</strong>把"看起来一样"变成可判定的零；不许改题。</p>
+  </div>
+
+  <h2>七、练习：它错在哪道闸门？</h2>
+  <div class="card">
+    <p><strong>1.</strong> agent 读了一遍源码说："我觉得是缓存没失效，我把缓存删了。" 然后直接跑测试全绿就宣布修好。</p>
+    <details><summary>对照</summary><p>缺了 Bug fix 的第 1–4 步：没有先复现、没有运行时证据确认机制、没有同界面验证原始复现。单测全绿只证明分支行为，不证明 bug 消失。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>2.</strong> agent 重构后说："类型检查通过、lint 干净，行为没变。"</p>
+    <details><summary>对照</summary><p>Refactoring 明确写着 "Type check and lint are not a pin." 必须先在结构移动前写 characterization test / 快照 / 等价 harness，再用真实产物（diff 脚本、回放、smoke）证明行为未变。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>3.</strong> agent 做了三次优化改动一起提交，报告说"快了 40%"；被问到基线时说"我读了代码，应该会快"。</p>
+    <details><summary>对照</summary><p>违反 Perf / Hillclimb 的核心纪律：没先测基线、没体检数字、堆叠未测改动、用读代码代替测量。Hillclimb 要求一次一个假设、量具冻结、跨噪声才留、否则完整回滚。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>4.</strong> 团队要做一个设置页的新布局，三种方向都说得通。agent 说："我直接按最常见的做好了。"</p>
+    <details><summary>对照</summary><p>该走 Prototype（甚至 Feature 里的 arena）：先界定决策、在切换器后做两三个丢弃式原型、截图/观察对比，再推荐；而不是拿第一个设计。</p></details>
+  </div>
+
+  <h2>八、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>建造类剧本的开头都不是"写代码"，而是"先钉住一个已存在的事实"：复现、数据形状与检查点、行为契约、基线 trace、冻结的 harness、视觉基线、活信号。</li>
+    <li>四个核心剧本的闸门：Bug fix 看运行时证据；Refactoring 看 pin 与等价证明；Perf 看基线/复测；Hillclimb 看单变量留弃与日志。Feature 看 architect + 强制 arena + 吞吐检查点。</li>
+    <li>Prototype 故意反转质量标准（交付决策）；取证严禁读源码猜；Visual parity 只认 image diff 为零。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>精读 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/bug-fix.md">bug-fix.md</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/refactoring.md">refactoring.md</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/hillclimb.md">hillclimb.md</a> 三份原文（共约 10 分钟）。其余剧本读 <a href="../reference/0002-playbook-handbook.html">Playbook 手册</a> 的对应卡片。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>想逐句读 <code>hillclimb.md</code> 或 <code>feature.md</code>，或者想给自己的工作挑一个剧本，直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 6 课 · 理解与设计类技能</strong>：动手前的整套工具箱——<code>how</code> / <code>why</code> / <code>teach</code> / <code>recall</code> / <code>in-your-own-words</code> / <code>sharpen</code> / <code>reframe</code> / <code>architect</code> / <code>arena</code> / <code>swarm</code> / <code>interrogate</code> / <code>blast-radius</code> / <code>figure-it-out</code>，以及一张"什么情况用哪个"的设计阶梯。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 5 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "Bug fix 剧本对\"可能有用\"的保险带式改动（belt-and-suspenders）的立场是：",
+    "options": [
+      "只要测试通过就一起上线",
+      "可以留到以后有用的时候",
+      "它是假设，不算修复不能上线",
+      "应该多加几层做双保险"
+    ],
+    "answer": 2,
+    "explain": "\"Belt-and-suspenders that might help is a hypothesis, not a fix. It does not ship.\" 证据推翻假设时还要回滚它引起的改动。"
+  },
+  {
+    "q": "Refactoring 剧本开头要求先钉住的\"契约\"是什么？",
+    "options": [
+      "描述当前行为的测试或快照",
+      "一份详细的模块重构计划",
+      "最新报出的类型检查错误",
+      "团队的代码风格与评审规范"
+    ],
+    "answer": 0,
+    "explain": "\"Pin the behavior contract first... write a characterization test, snapshot, or equivalence harness ... Type check and lint are not a pin.\" 先钉行为，再动结构。"
+  },
+  {
+    "q": "按 Perf issue 的七条\"性能口诀\"，最先该尝试的是：",
+    "options": [
+      "并发做它：把任务并行起来",
+      "便宜地做它：换更快的实现",
+      "等一下做它：推迟到空闲时",
+      "别做它：停掉没人用结果的工作"
+    ],
+    "answer": 3,
+    "explain": "口诀从便宜到贵：Don't do it → do it but not again → less → later → when not looking → concurrently → cheaper。前一条达标就停。"
+  },
+  {
+    "q": "Hillclimb 剧本的停止谓词为什么要\"目标 + 尝试下限\"两个部分？",
+    "options": [
+      "为了让报告看起来更漂亮",
+      "防止一次撞大运就提前收工",
+      "因为模型不会测量中位数",
+      "这是循环命令规定的固定格式"
+    ],
+    "answer": 1,
+    "explain": "例如\"至少比基线好 50% 且至少 10 次迭代\"；只有目标的话，运气好的一次早赢会结束整个爬坡（\"a lucky early win can't end the run\"）。"
+  },
+  {
+    "q": "Feature 剧本里，当实现存在多种合理形状时，规定的做法是：",
+    "options": [
+      "由主对话挑第一个想到的",
+      "一律跳过留给后面的人处理",
+      "直接按最小代码行数决定",
+      "强制走 arena 不可跳过"
+    ],
+    "answer": 3,
+    "explain": "\"Mandatory: no skip-with-reason escape, and Laziness Protocol does not override it (the gain is review separation, not lines saved).\""
+  },
+  {
+    "q": "Prototype 剧本把常规的 Laziness Protocol 和代码质量门槛反转，是因为：",
+    "options": [
+      "原型代码以后直接上线",
+      "原型交付的是决策而非代码",
+      "原型阶段不需要任何证据",
+      "原型必须用生产框架来做"
+    ],
+    "answer": 1,
+    "explain": "\"You own the design decision, not the code. The prototype is a throwaway instrument.\" 速度优先，严谨放在\"低成本选对方向\"：用截图或观察输出做证据。"
+  }
+]);
+</script>
+</body>
+</html>

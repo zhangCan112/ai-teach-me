@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课 · 一次对话的解剖：turn flow 与事件三域</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 第 3 课 · 约 15 分钟</span>
+  <h1>一次对话的解剖：turn flow 与事件三域</h1>
+  <p class="lede">前两课学了"插件语法"，这一课看它如何驱动一次真实对话：一轮 turn 里发生什么、哪些事件被永久记录、哪些只是内存中的拦截点。</p>
+
+  <h2>一、两个基本词汇：step 与 turn</h2>
+  <ul>
+    <li><span class="term"><strong>步骤（step）</strong></span> = <strong>一次模型请求</strong>加上它调用的工具。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">[架构文档 · 轮次流程]</a></li>
+    <li><span class="term"><strong>轮次（turn）</strong></span> = <strong>零个或多个 step</strong>：在领取首条输入之前打开，在"不再欠下任何工作"时关闭。</li>
+  </ul>
+  <p>"零个 step 的 turn"不是笔误：如果领取到的消息被 <code>agent/pre-step</code> 监听器拒绝或改写为空，这个 turn 会<strong>不含任何 step 就关闭</strong>——你会在下面看到这正是扩展点在起作用。</p>
+  <p>为什么一个 turn 会有多个 step？因为<strong>工具会"欠债"</strong>：模型调了工具，工具结果回来后必须再发一次模型请求去消化它。调两次工具就可能产生三个 step——这些全部算作同一个 turn。</p>
+
+  <h2>二、事件三域：三种事件，三种用途</h2>
+  <p>dsh 的事件扩展点分三个域，选哪个域由"你要做什么"决定：<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#events">[架构文档 · Events]</a></p>
+  <table>
+    <tr><th>域</th><th>是什么</th><th>什么时候用</th></tr>
+    <tr><td><strong>会话事件</strong></td><td>追加到会话日志的<strong>持久事实</strong>，通过 <code>session/event</code> 广播</td><td>这个事实必须<strong>活过重载</strong>（重启后还在）</td></tr>
+    <tr><td><strong>agent/* 事件</strong></td><td>携带活跃 <code>Agent</strong>：inbox、步骤、状态、请求、验证、续跑</td><td>要<strong>观察或拦截进行中的工作</strong></td></tr>
+    <tr><td><strong>能力事件</strong></td><td>向某个 seam（<code>fs/*</code>、<code>tools/*</code>、<code>telemetry/*</code>）附加策略与适配器，<strong>无需导入循环</strong></td><td>给某项能力（如文件系统）挂策略</td></tr>
+  </table>
+  <blockquote>决策口诀：<strong>要留痕 → 会话事件；要拦截 → agent/*；要挂策略 → 能力事件。</strong></blockquote>
+
+  <h2>三、一轮 turn 的简化流程</h2>
+  <p>官方的完整流程图很密（<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">见此</a>），先把骨架抽出来：</p>
+  <pre><code>turn/start
+   │  领取输入（队列中的消息）＋ 组装提示词与工具 schema
+step/start
+   │  模型请求（流式）：llm/stream → agent/assistant-stream
+   │  工具调用：tools/pre-execute → tools/execute → tools/post-execute → tool/result
+step/end
+   │  工具"欠"一个后续请求？或新输入到达？──是──→ 回到 step/start（下一个 step）
+   └ 否则 → agent/turn-stopping → turn/end</code></pre>
+  <p>哪些是<strong>持久会话事件</strong>（重启后仍在日志里），哪些只是<strong>内存中的 live 扩展点</strong>：</p>
+  <table>
+    <tr><th>类别</th><th>成员</th><th>派发性质</th></tr>
+    <tr><td>持久</td><td><code>turn/*</code>、<code>step/*</code>、<code>system/message</code>、<code>user/message</code>、<code>assistant/message</code>、<code>assistant/attempt</code>、<code>tool/*</code></td><td>写入日志</td></tr>
+    <tr><td>live</td><td><code>agent/pre-step</code>、<code>agent/request</code>、<code>llm/stream</code>、三个 <code>tools/*</code></td><td><strong>waterfall</strong>（监听器必须调 <code>next()</code> 委托）</td></tr>
+    <tr><td>live</td><td><code>agent/turn-stopping</code></td><td>serial（按序等待，<strong>没有</strong> <code>next()</code>）</td></tr>
+  </table>
+  <p class="cite">来源：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">架构文档 · 轮次流程</a>。注意三个 <code>tools/*</code> 是能力域的 live 拦截点，而 <code>tool/*</code> 是持久会话事件——前缀差一个 s，性质完全不同。</p>
+
+  <h2>四、把第 2 课的 waterfall 放进真实场景</h2>
+  <p>还记得 waterfall 的"委托 vs 短路"吗？turn flow 里全是它的实例：</p>
+  <ul>
+    <li><strong><code>agent/pre-step</code></strong>（waterfall）：监听器对领取到的消息<strong>接纳、改写或拒绝</strong>。拒绝 = 短路出"零 step 的 turn"——这就是上面说的情况。</li>
+    <li><strong>三个 <code>tools/*</code></strong>（waterfall）：审批策略在 <code>tools/pre-execute</code> 拥有决策权时可以短路（拦截一次工具执行），而只做审计标注的监听器必须改完就 <code>next()</code>。</li>
+    <li><strong><code>agent/turn-stopping</strong></strong>（serial，无 <code>next()</code>）：turn 收尾前的最后关口，按序等所有监听器跑完。</li>
+  </ul>
+
+  <h2>五、"模型可见 = 已入日志"</h2>
+  <p>会话日志是<strong>模型所见上下文的唯一来源</strong>：模型历史由 <code>deriveMessages()</code> 从日志投影出来。配套原则是——<strong>每个模型请求都必须能从日志重建</strong>；要给模型看新东西，就得先把它变成会话事件（或调用 <code>agent.inject()</code>，它会落进下一次获准的请求）。fork、恢复、转写、遥测全部从这份日志派生。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#会话日志">[架构文档 · 会话日志]</a></p>
+
+  <h2>六、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>step = 一次模型请求 + 它调的工具；turn = 零或多个 step，"不欠工作"才关闭。</li>
+    <li>三种事件三种用途：留痕用会话事件，拦截用 agent/*，挂策略用能力事件。</li>
+    <li>turn 流程里 <code>tools/*</code>（live 拦截）与 <code>tool/*</code>（持久记录）前缀差一个 s，性质完全不同。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>带着本课的骨架图，<strong>重读一遍官方"轮次流程"一节</strong>，这次连细节一起读（重试、取消、压缩后的系统头重建）：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">架构文档 · 轮次流程</a>。想看图形版，这里有官方时序图：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/agent-lifecycle.zh.md">agent-lifecycle.zh.md</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>比如"重试时哪些东西被保留？""压缩（compaction）之后系统提示词怎么重建？"——这类细节问题我都可以拿官方文档给你讲透。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><a href="0004-capability-seams.html"><strong>第 4 课 · 能力接缝（seam）</strong></a>——为什么换一个文件系统 provider，Bash、PTY、LSP 会跟着一起搬家？Definition / Provider / Consumer 三角色与"一个接口背后的千变万化"。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <a href="0002-cordis-in-five-ideas.html">← 第 2 课</a>
+    <span><a href="../reference/glossary.html">术语表</a> · 第 3 课 / 理论篇</span>
+    <a href="0004-capability-seams.html">第 4 课 →</a>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '在 dsh 词汇里，一个 step（步骤）指的是：',
+    options: ['一次模型请求加它调的工具', '一整段用户与 agent 对话', '一次工具在后台异步的执行', '一条被写入会话日志的事件'],
+    answer: 0,
+    explain: 'step = 一次模型请求加上它调用的工具；turn = 零个或多个 step。一次对话的一个回合里可能有多个 step（每次工具调用后都要再发一次模型请求去消化结果）。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">架构文档 · 轮次流程</a>'
+  },
+  {
+    q: '如果某个事实必须在重载之后依然存在，应该把它做成：',
+    options: ['能力事件挂在 fs/* 上', '会话事件追加到日志里', '内存里的 agent/* 监听', '系统提示词里的一个段落'],
+    answer: 1,
+    explain: '会话事件是追加到日志的持久事实，通过 session/event 广播；agent/* 是内存中的 live 扩展点，重载即消失。决策口诀：要留痕 → 会话事件；要拦截 → agent/*；要挂策略 → 能力事件。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#events">架构文档 · Events</a>'
+  },
+  {
+    q: 'turn 流程中，一次工具调用依次经过的事件链是：',
+    options: ['execute → pre-execute → post-execute', 'post-execute → execute → pre-execute', 'pre-execute → execute → post-execute', 'pre-execute → post-execute → execute'],
+    answer: 2,
+    explain: '顺序是 tools/pre-execute → tools/execute → tools/post-execute，最后产生持久的 tool/result。注意这三个是 live 的 waterfall 拦截点，而 tool/call、tool/result 是持久的会话事件——前缀差一个 s，性质完全不同。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">架构文档 · 轮次流程</a>'
+  },
+  {
+    q: '下列事件中，属于"持久会话事件"的是：',
+    options: ['agent/pre-step', 'llm/stream', 'tools/execute', 'tool/call'],
+    answer: 3,
+    explain: '持久会话事件：turn/*、step/*、system/message、user/message、assistant/message、assistant/attempt、tool/*。agent/pre-step 与 llm/stream 是 live waterfall；tools/execute（带 s）是 live 拦截点，tool/call（不带 s）才是持久记录。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#轮次流程">架构文档 · 轮次流程</a>'
+  },
+  {
+    q: '模型看到的上下文，权威来源是：',
+    options: ['从会话日志投影出的模型历史', '系统提示词组装的实时快照', '各插件内存里的临时缓存', '单独维护的一张消息表'],
+    answer: 0,
+    explain: '"模型可见 = 已入日志"：模型历史由 deriveMessages() 从 append-only 会话日志投影而来，每个模型请求都必须能从日志重建。fork、恢复、转写、遥测全部从这份日志派生。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#会话日志">架构文档 · 会话日志</a>'
+  }
+]);
+</script>
+</body>
+</html>

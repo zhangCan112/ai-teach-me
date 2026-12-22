@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 课 · 土豆姐的提示词心法：五要素、留白与实证</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 4 课 · 约 20 分钟</span>
+  <h1>土豆姐的提示词心法：五要素、留白与实证</h1>
+  <p class="lede">前两课读了 pstack 仓库里的提示词。这一课看仓库之外：Lauren Tan 在 2026 年公开发布的提示词心法，以及官方指南里"怎么写提示词"的规范。它们比任何 slash 命令都耐用——不装 pstack 也能立刻用。</p>
+
+  <h2>一、先做一道对比题</h2>
+  <p>下面两条提示词，哪条更容易得到好结果？</p>
+  <div class="cols2">
+    <div class="card">
+      <h4>❌ 版本 A</h4>
+      <p class="small">"请先用 /architect 设计一下 CSV 导出模块，我觉得可能是内存溢出或者分页游标没重置。然后你去改代码，改完用 /interrogate 审查一下，再写几个单元测试跑通告诉我结果。"</p>
+    </div>
+    <div class="card">
+      <h4>✅ 版本 B</h4>
+      <p class="small">"the csv export drops its last row since yesterday's deploy. failing job id is 4812. repro first, then fix. done means the 60k-row fixture exports every row. show me the row counts before and after."</p>
+    </div>
+  </div>
+  <p>官方指南（<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md">guide 02</a>）把 A 当反面教材：① 手写步骤会打乱 playbook 本会保留的门禁顺序；② 提前猜"内存溢出"会把排查方向锁死在你指的地方；③ "写几个单测"证明不了导出真的修好了。B 不到 50 词，却五样俱全：<strong>目标</strong>（丢最后一行）、<strong>已知线索</strong>（昨天部署后、失败任务 4812）、<strong>真实约束</strong>（先复现）、<strong>完成检查</strong>（60k 行 fixture 全部导出）、<strong>要看的证据</strong>（前后行数）。</p>
+
+  <h2>二、提示词五要素（Put in）</h2>
+  <table>
+    <tr><th>要素</th><th>怎么写</th><th>官方示例（guide 05 / 03 / 04）</th></tr>
+    <tr><td><strong>目标</strong></td><td>哪坏了，或你想要什么</td><td><code>startup takes 1.8s on this fixture.</code></td></tr>
+    <tr><td><strong>完成检查</strong></td><td>能通过或失败；"改好一点"和"做一小时"不算</td><td><code>done means the 60k-row fixture exports every row.</code></td></tr>
+    <tr><td><strong>要看的证据</strong></td><td>真实命令输出、流程视频、存下的值、前后数字</td><td><code>show me before and after.</code> / <code>show me a video as proof.</code></td></tr>
+    <tr><td><strong>已知线索</strong></td><td>症状、复现步骤、日志、链接、任务 id</td><td><code>failing job id is 4812.</code></td></tr>
+    <tr><td><strong>真实约束</strong></td><td>每条约束都真的改变行为</td><td><code>repro first</code> / <code>don't change any code yet</code> / <code>zero behavior change</code> / <code>text output stays byte-identical</code> / <code>let me review before proceeding</code></td></tr>
+  </table>
+
+  <h3>留白三件事（Leave out）</h3>
+  <ol>
+    <li><strong>怎么做。</strong>说目标，留空间让它找到比你想的更好的路。</li>
+    <li><strong>技能/步骤清单。</strong>手写顺序会打乱或漏掉 playbook 的步骤；只在你想要<strong>覆盖某个默认选择</strong>时才点名技能（比如"不要写新测试，用真命令验证"）。</li>
+    <li><strong>你的原因猜测。</strong>在 agent 复述问题之前别说——"A stated guess narrows the search."</li>
+  </ol>
+
+  <h3>四类任务的官方起手式（guide 05）</h3>
+  <div class="prompt">Bug:        /poteto-mode this command emits two records after a retry. repro first, then fix and verify.
+Feature:    /poteto-mode add a --json flag. text output stays byte-identical. verify both forms.
+Refactor:   /poteto-mode move parsing into one module, zero behavior change. record the current output first and prove it's unchanged after.
+Perf:       /poteto-mode startup takes 1.8s on this fixture. trace it, fix the measured cause, show me before and after.</div>
+  <p>每句都只多给了一个别人不会替你说的东西：Bug 的 <code>repro first</code>、Feature 的 <code>byte-identical</code>、Refactor 的 <code>record current output first</code>、Perf 的 <code>measured cause</code> 与 <code>before and after</code>。</p>
+
+  <h2>三、六条公开心法（逐条拆）</h2>
+  <p class="small">原文与日期转引自 <a href="../reference/0005-lauren-prompts-decoded.html">公开提示词解码</a>（原文取自二手整理站，标注"转引"）。</p>
+
+  <div class="card">
+    <h4>1 · 让提示词带点"妄想" + 洒上 <code>empirical(ly)</code></h4>
+    <div class="prompt">your prompts should feel a little delusional
+• make this 100x faster • delete half the codebase without breaking anything
+• turn every bug we've ever fixed into a property test
+• find all implicit invariants, formally prove them or find counterexamples
+
+it's kind of a cheat code to sprinkle in "empirical(ly)" into your prompts
+• be empirical • prove empirically</div>
+    <p><strong>教了什么：</strong>温和目标诱导局部微调；高到现有结构接不住的目标才逼模型重想。但光"妄想"会逼出自信瞎编，所以要配 <code>be empirical</code>：跑命令、拿观测数据、贴输出。<strong>两句合起来 = 拉高天花板 + 钉死地面。</strong></p>
+  </div>
+
+  <div class="card">
+    <h4>2 · 先让它用自己的话复述（"restate in your own words"）</h4>
+    <p><strong>教了什么：</strong>她说这是最近最常用的提示之一（后来做成 <code>/in-your-own-words</code>）。需求复杂、聊天很长、或接手陌生任务时，先让 agent 复述目标与问题；误解在写代码前暴露，纠偏只花一条消息。记住<strong>先别说你的猜测</strong>。pstack 把它升级成 Non-negotiables 第一条。</p>
+  </div>
+
+  <div class="card">
+    <h4>3 · 先补词汇："you can only prompt what you can imagine"</h4>
+    <p><strong>教了什么：</strong>叫不出 <code>coyote time</code>、<code>optimistic UI</code>、<code>vacuously true</code>，就只能要到大路货。<code>/reframe</code> 会给你 8–12 个术语（每个配真实项目链接并亲自打开核实）、借邻近领域的词并说清类比在哪失效、最后用新词重写你的描述。</p>
+  </div>
+
+  <div class="card">
+    <h4>4 · 快速补丁有害：别默认要求"最小改动"</h4>
+    <div class="prompt">[要点回译，非逐字原文] when you ask an agent to make the "minimal or fastest change", it can make the code
+worse. seemingly harmless band-aid patches get copied by the next agent ... sometimes you want it to fix
+the root cause instead even if it's more invasive.</div>
+    <p><strong>教了什么：</strong>创可贴会被下一个 agent 抄走、蔓延。正确说法不是"最小改动"，而是 bug-fix playbook 的"<strong>证据支持的最小改动</strong>"："The smallest change the evidence justifies ships, nothing more."</p>
+  </div>
+
+  <div class="card">
+    <h4>5 · 给 AGENTS.md 做减法（盲测消融）</h4>
+    <p><strong>教了什么：</strong>"most of the unstructured text in a repo meant for agents ... is actually a liability." 她给的审计提示词四步：① 盘点每条主张，分"复述代码（删）/ 可机械强制（变类型、lint、测试后删原文）/ 不可压缩的判断（够短才留）"；② 先落地可执行检查、删死散文；③ 剩余文字做三组盲测（A 全量 / B 仅领域 / C 极简零点），预登记修剪规则、审计转录本实际打开了哪些文件、另一模型盲评 diff 与产物；④ 按规则删除，反复失败模式变成测试或 lint，而不是新散文。这是 <code>/no-prose</code> 的来源。</p>
+  </div>
+
+  <div class="card">
+    <h4>6 · 方法倒金字塔 + 每次纠正都想怎么彻底消灭它</h4>
+    <p class="small">（以下为整理站转引的原句要点，层级排版为本课整理）</p>
+    <div class="prompt">codebase improvements (make the easy thing the right thing)  →  static analysis (lint, tests, CI, TLA+)
+→  prose (comments, rules, AGENTS.md, skills; use it minimally)  →  human review (hardest to scale)
+
+every time you intervene and correct your agent, think about how to eliminate it entirely:
+architecture / data structures  →  lint or test in CI  →  skill or rule  →  human review (ngmi)</div>
+    <p><strong>教了什么：</strong>精力从"靠人看"和"多写规则"往"改环境"移。作者另一句："start with nothing"——先裸跑观察失败，同一失败出现第二次再固化，优先级永远是结构/检查高于文字提醒。</p>
+  </div>
+
+  <h2>四、官方还给了这些"动手前"的招</h2>
+  <ul>
+    <li><strong>用 <code>/sharpen</code> 改深不加大：</strong>四问——专家会做什么你没要求的；他们从什么最原始材料入手；用什么方法与工具；除了你俩什么能证明结果对。重写后的提示词要求"用原型解决实验能定的选择"，产品偏好留给你。</li>
+    <li><strong>先加载上下文：</strong>动不熟的代码前先 <code>/how</code>（机制）+ <code>/why</code>（原因）；新聊天先 <code>/recall</code>；用 <code>/teach</code> 说 "convince me it fixes the cause and not the symptom"。</li>
+    <li><strong>先设计后计划：</strong>"Never take the first design." 要几个原型（UI 给截图/视频）按证据选；别对抽象计划做对抗评审（评审者会发明永远不会发生的风险）；共享包/API 先写 README 或教程再倒推代码；设计定下才要计划，每步以检查结尾。</li>
+    <li><strong>跟进要短：</strong>上下文已在聊天里时，<code>do it</code> / <code>continue</code> / <code>keep going until done</code> 就是完整提示词；换话题说 <code>new task</code>，否则模式会把新问题当作上一步。</li>
+    <li><strong>离席前说清：</strong>"im going to bed" / "im stepping away"（停止提问）；done 写成每轮可跑的检查交给 <code>/loop</code>；要新 worktree；预答会停下来的问题（"don't ask me before committing"）；要决策日志；给退出条件（"if you're truly stuck after a few hours, stop and write up why"）。</li>
+    <li><strong>一句话纠偏：</strong>重述目标（"i said the goal is to repro. i did not ask for a fix yet."）或直接点名原则（"apply prove it works. show me the real output, not the build log."）。</li>
+  </ul>
+
+  <h2>五、改写工坊：把烂提示词改成好提示词</h2>
+  <p>先自己改写，再看对照。自我检查表：<strong>① 五要素齐了吗？② 有没有写"怎么做/派什么技能"？③ 有没有把猜测当线索？④ 完成检查能判通过或失败吗？⑤ 证据具体吗？</strong></p>
+
+  <div class="card">
+    <p><strong>题目 1：</strong>"帮我优化一下导出功能，现在有点慢，你看看能不能用缓存或者别的什么方法弄快一点。"</p>
+    <details><summary>参考改写</summary>
+      <div class="prompt">/poteto-mode export of the 60k-row fixture takes 8.4s at p50 on this machine. baseline first: run a CPU
+trace and tell me what limits it. fix the measured cause, not a guessed one. show me the before and
+after numbers on the same fixture, and keep the exported rows byte-identical.</div>
+      <p class="small">动过的刀：去掉"用缓存或者别的什么"（做法 + 猜测）；把"有点慢"换成可测的数字与 fixture；加完成检查（同 fixture 前后数字、导出行字节一致）；加证据要求。</p>
+    </details>
+  </div>
+  <div class="card">
+    <p><strong>题目 2：</strong>"用 /architect 再开五个 agent 并行重写这个模块，然后让它们互相评审，最后合并。"</p>
+    <details><summary>参考改写</summary>
+      <div class="prompt">/poteto-mode this module has three callers and two valid shapes for the new cache layer: request-keyed
+and schema-keyed. run an arena on the design before any code. zero behavior change for existing
+callers. show me the tradeoffs table and the chosen base with reasons.</div>
+      <p class="small">动过的刀：不再手写技能清单；把"重写"收紧为 Design 先行 + 行为不变的契约；把模糊的"互相评审"换成有理由的 arena；要取舍表作为证据。</p>
+    </details>
+  </div>
+  <div class="card">
+    <p><strong>题目 3：</strong>"我猜是重试的时候写了两次，你去把重试关掉。"</p>
+    <details><summary>参考改写</summary>
+      <div class="prompt">/poteto-mode users get duplicate export rows when a retry lands mid-run. don't change any code yet:
+repro it first on the real command, then show me what you observed and your best hypotheses before
+we fix anything.</div>
+      <p class="small">动过的刀：把猜测拿掉，变成症状；用约束 "don't change any code yet" 钉在 Investigation；要它先复现、给观察与假设——纠正原因猜测的最好办法是让它自己先复述问题。</p>
+    </details>
+  </div>
+
+  <h2>六、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>提示词五要素：目标、可判定的完成检查、要看的证据、已知线索、真实约束。留白三件事：怎么做、技能清单、你的原因猜测。</li>
+    <li>心法成对使用："妄想目标"拉高上限 + <code>empirical(ly)</code> 钉死地面；先复述再动手；词汇决定你能要什么；别要快速补丁。</li>
+    <li>对规则的规则也要做减法：规则文字要过盲测消融，能写成检查的不写成散文；模型越强，提示词越短。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/references/prompting.md">prompting.md</a>（5 分钟）与 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md">guide 02 · Route work through /poteto-mode</a>（8 分钟）。想读推文原文与中文对照，翻 <a href="../reference/0005-lauren-prompts-decoded.html">0005 · 公开提示词解码</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>把你最近写过的一条提示词发给我，我按五要素和留白三件事帮你逐句改。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 5 课 · 建造类 Playbook 逐个精读</strong>：Bug fix、Feature、Refactoring、Perf issue、Hillclimb、Prototype、Runtime/Trace forensics、Visual parity——每个的闸门、证据契约与教了什么。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 4 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "按照官方 prompting.md，下面哪一项属于应该\"留白\"的内容？",
+    "options": [
+      "可判定的完成检查",
+      "你猜测的故障原因",
+      "你想看到的真实证据",
+      "你已经知道的线索"
+    ],
+    "answer": 1,
+    "explain": "留白三件事：怎么做、技能/步骤清单、你的原因猜测。题干其余三项都属于\"放进去\"的五要素：目标、完成检查、证据、已知线索、真实约束。"
+  },
+  {
+    "q": "为什么\"让提示词带点妄想\"要和 \"be empirical\" 一起用？",
+    "options": [
+      "两者都只是语气词没有作用",
+      "实证可以替代所有完成检查",
+      "妄想目标可以省掉已知线索",
+      "高目标逼换思路，实证防瞎编"
+    ],
+    "answer": 3,
+    "explain": "温和目标诱导局部微调，妄想目标逼模型重新审视结构；但没有实证约束，它只会自信地编结果。两者一拉一钉。"
+  },
+  {
+    "q": "\"快速补丁有害\"这条心法反对的是什么？",
+    "options": [
+      "默认把最小改动当目标",
+      "在修复之前先复现缺陷",
+      "修根因时改动范围变大",
+      "把每个已修缺陷变测试"
+    ],
+    "answer": 0,
+    "explain": "作者指出：\"minimal or fastest change\" 会产出被下一个 agent 照抄的创可贴。pstack 的说法是\"证据支持的最小改动\"，而不是无条件最小。"
+  },
+  {
+    "q": "关于 AGENTS.md 与规则文字，她的核心观点是：",
+    "options": [
+      "规则写得越长模型越听话",
+      "所有规则都应该放进根文件",
+      "能编码成检查的就不要写文字",
+      "规则文字永远比测试可靠"
+    ],
+    "answer": 2,
+    "explain": "\"most of the unstructured text in a repo meant for agents ... is actually a liability.\" 能转成类型/lint/测试的先转并删原文；剩下的做三组盲测消融。"
+  },
+  {
+    "q": "按照过夜契约（overnight contract），给 /loop 的完成条件应该是：",
+    "options": [
+      "一个明确的时长比如四小时",
+      "可以判定通过或失败的谓词",
+      "一句\"尽量做到最好\"",
+      "模型自己觉得差不多了"
+    ],
+    "answer": 1,
+    "explain": "\"a duration is not a finish condition.\" 要给可检查的谓词（测试全绿、旧调用方为零、像素差为零），配隔离 worktree、决策日志与退出条件。"
+  },
+  {
+    "q": "当你只说了\"帮我优化一下\"时，最可能得到的改进是：",
+    "options": [
+      "彻底重写并证明不变量",
+      "模型主动要求你补测试",
+      "局部微调而没有结构重想",
+      "自动进入形式化验证"
+    ],
+    "answer": 2,
+    "explain": "温和保守的目标会诱导局部微调。想要结构性改进，给一个高到现有结构接不住、又可以被实证检验的目标。"
+  }
+]);
+</script>
+</body>
+</html>

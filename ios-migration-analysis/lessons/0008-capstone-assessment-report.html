@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0008 · 收官：为自己的真实项目写迁移评估报告</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0007-modularization-monolith-to-modules.html">上一课</a></span>
+  <span>第 8 课 / 8 · Capstone</span>
+</header>
+
+<h1>收官：为自己的真实项目写迁移评估报告</h1>
+<p class="subtitle">分析的终点不是一份文档，是一个被批准的决策——报告只是决策的载体。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你的项目（参数已按你本次提供的真实信息填入）</div>
+  <p style="margin:0">你的项目：<strong>30–50 万行</strong>；现状 <strong>framework 继承 + 协议组织</strong>；目标<strong>插件化</strong>——功能封装为拥有共同协议定义的 plugin，policy 配置表达各 plugin 的能力与依赖；路线<strong>先模块化、范式后定</strong>；团队 <strong>30+ 人</strong>；<strong>双周发版</strong>；驱动力＝<strong>可维护性 + 技术栈老化 + 管理层/合规要求</strong>。本课把第 1–7 课的工具按这组参数组装成三份交付物 + 管理层摘要，配套可直接填写的<a href="../reference/0003-migration-assessment-report-template.html">报告模板（参考手册 0003）</a>——它就是这门课留给你的工作区交付物。</p>
+</div>
+
+<h2><span class="secno">§1</span>报告的解剖：读者三型，四份产出</h2>
+
+<p>第 1 课的命题在这里兑现：<strong>迁移分析的产品是决策</strong>。报告写得再厚，没有产生一个被批准的决策，交付就没完成。决策链上有三型读者，各要各的东西：</p>
+
+<table>
+  <tr><th>读者</th><th>读什么</th><th>多少时间</th><th>要的回答</th></tr>
+  <tr><td>管理层</td><td>管理层摘要（一页）</td><td>5 分钟</td><td>批不批、多少钱、多久、风险谁能兜</td></tr>
+  <tr><td>架构评审</td><td>三份交付物全文</td><td>90 分钟</td><td>证据链是否闭合、判断是否有出处、刹车是否可执行</td></tr>
+  <tr><td>执行团队</td><td>切片清单、DoD、桥清单</td><td>随查</td><td>下周一干什么、完成的标准是什么</td></tr>
+</table>
+
+<p>四份产出＝三份交付物（现状地图、差距分析、迁移策略与路线图）＋管理层摘要。摘要不是文档的缩写版，是<strong>独立的决策文书</strong>——写它的过程会反过来逼你把结论想清楚，所以模板里它排在第一章。</p>
+
+<h2><span class="secno">§2</span>三份交付物的成稿规范</h2>
+
+<table>
+  <tr><th>交付物</th><th>章节骨架</th><th>素材来源</th><th>填好的标准</th></tr>
+  <tr>
+    <td><strong>① 现状地图</strong></td>
+    <td>规模与构成 · 模块与依赖图 · 变更热区 · 时间耦合 · 测试覆盖与安全网 · 反模式自查</td>
+    <td>第 2 课六维盘点 + <a href="../reference/0002-inventory-commands.html">盘点命令手册</a>；第 7 课依赖图与反模式清单</td>
+    <td>每张图可复算；热区 Top 25 有名单；反模式自查逐条回答（你的库重点：utils 苗头、继承树的隐式耦合）</td>
+  </tr>
+  <tr>
+    <td><strong>② 差距分析</strong></td>
+    <td>目标一页纸 · 差距矩阵 · 接缝与启用点 · 切片清单</td>
+    <td>第 3 课全套；第 6 课范式列；第 7 课模块列</td>
+    <td>目标写成能力清单而非框架名；矩阵逐项有证据；每个切片可独立交付、有估算依据（如 Action 候选数、扇入扇出）</td>
+  </tr>
+  <tr>
+    <td><strong>③ 策略与路线图</strong></td>
+    <td>裁决（重写/增量/不迁）· 波次 · 可观测里程碑 · 度量门禁 · 风险登记册 · 刹车条款 · 组织与教育 · 共存工程（桥清单 + 切片 DoD）</td>
+    <td>第 4 课波次/门禁/刹车；第 5 课共存工程；第 6 课教育波；第 7 课模块化门禁</td>
+    <td>裁决论证了三个选项（含「为何不重写/为何不暂缓」）；里程碑全部可观测；风险条目有概率/影响/缓解；刹车条款有触发器、动作与授权人</td>
+  </tr>
+</table>
+
+<h2><span class="secno">§3</span>你的项目专属：插件化迁移的五个分析要点</h2>
+
+<p>你的目标架构不是教科书路线，分析要点要按「framework 继承 → plugin + policy」重排：</p>
+
+<ol>
+  <li><strong>协议边界是接缝资产，继承树是暗债</strong>。现状用协议组织——每个「共同协议定义」都是现成的 seam 与启用点候选（第 3 课工具直接落位）；但 framework 继承是<strong>隐式依赖</strong>：子类通过覆写钩子产生的耦合不会出现在任何 import 图里。盘点要加一张别人不用画的图：<strong>继承树 + 钩子覆写清单</strong>——迁移的真实工作量藏在「继承改组合」的翻转里。</li>
+  <li><strong>policy 是依赖图的元数据化</strong>。policy 把能力与依赖从代码里的隐式（继承 + import）变成配置里的显式声明——这是第 7 课「依赖图一分钟讲得清」的强化版。三条直接推论：① 依赖图可从 policy <strong>生成并在 CI 校验</strong>，违规 plugin 禁止合入（Wayfair「把规则编进构建」的正解）；② 差距矩阵加一列「policy 完整度」；③ <strong>plugin 天然就是切片</strong>——第 3 课的切片定义与第 5 课的 DoD 直接挂到 plugin 上。</li>
+  <li><strong>「先模块化、范式后定」＝Wealthfront hybrid 的同构路线</strong>。基建 plugin 先行（WFLogger 式：边界清晰、上游依赖少）、feature 按 plugin 渐进迁移；范式（MVVM/TCA/其他）作为每个 plugin 的后续决策，而不是全局前提。</li>
+  <li><strong>30+ 人 × 双周火车的三个约束</strong>：① 30–50 万行在这个发版节奏下，大爆炸重写出局，增量绞杀是唯一现实选项；② 30+ 人跨团队 = 版本锁步风险——「共同协议」自身的演进要有弃用流程（学 Point-Free 的软/硬弃用：先标记 deprecated、给迁移窗口、再强制），否则一次协议变更会锁死所有团队；③ 教育波（第 6 课）在 30+ 人组织里是真正的波次，不是一个 spike——plugin 规范、policy 写法、评审标准都要成文。</li>
+  <li><strong>三个驱动力的报告口径各不相同</strong>：可维护性 → <strong>经济论证</strong>（§4）；技术栈老化 → <strong>风险论证</strong>（概率 × 影响进风险登记册：招人池、生态、长线维护）；管理层驱动 → 政治窗口真实存在，但窗口期最容易变成「不许停」——<strong>刹车条款必须写进立项书</strong>，这既保护项目，也保护你。</li>
+</ol>
+
+<h2><span class="secno">§4</span>管理层摘要：经济论证与三个数字</h2>
+
+<p>开发者最常输在论证姿势上。Fowler 的诊断：无数团队跟管理层说「他们不让我们写好代码，因为太花时间」——这是<strong>道德论证</strong>，它预设了「质量有成本」，先输一半。正确的姿势是把内部质量当经济问题讲：<strong>cruft（现状与理想实现的差距）抬高新功能的单件成本，内部质量的投资回报是未来的变更更便宜——高质量软件的成本是负数</strong><sup><a href="#f1">[1]</a></sup>。给你的摘要配弹药：Tornhill 与 Borg 对 39 个商业代码库的研究——低质量代码里修问题耗时是高质量代码的 <strong>2 倍以上，缺陷密度高 15 倍</strong><sup><a href="#f2">[2]</a></sup>。</p>
+
+<p>摘要一页四要素，顺序不可换：</p>
+
+<table>
+  <tr><th>#</th><th>要素</th><th>你的项目版本</th></tr>
+  <tr><td>1</td><td><strong>结论一句话</strong></td><td>建议批准插件化增量迁移：N 个季度、M 人·月、首季度末第一个可观测里程碑</td></tr>
+  <tr><td>2</td><td><strong>三个数字</strong></td><td>现状成本（构建时间 × 30+ 人 × 频次；缺陷/修复成本可用行业倍率起步<sup><a href="#f2">[2]</a></sup>）、目标收益（对齐里程碑，非承诺）、投资与周期</td></tr>
+  <tr><td>3</td><td><strong>风险与刹车</strong></td><td>前 3 条风险 + kill criteria：触发器是什么、触发后做什么、谁有权按（写进立项书）</td></tr>
+  <tr><td>4</td><td><strong>诉求</strong></td><td>预算、人数、时间窗口、以及一项授权（双周火车上的迁移容量配额）</td></tr>
+</table>
+
+<p>数字拿不出精确值时的纪律：给<strong>区间 + 复算方法 + 回填计划</strong>（附录写清换算式），标注「行业系数，本项目数据 X 周内回填」。评审会杀死一份报告的最快方式是问「这个数怎么算的」——每个数字都要经得起这一问。</p>
+
+<h2><span class="secno">§5</span>报告级 DoD 与五种常见死法</h2>
+
+<p>报告自己的完成定义，六项全绿才发出去：① 每个判断有出处（引文 / 你的数据 / 案例）；② 数字可复算（附录有方法）；③ 刹车条款可执行（触发器 + 动作 + 授权人）；④ 三型读者各 15 分钟内能找到要找的（§1）；⑤ 裁决论证了全部三个选项，包括「不迁」为何不成立（或成立）；⑥ 组织维度在场（教育波、所有权映射、版本锁步、双周火车对齐）。</p>
+
+<table>
+  <tr><th>死法</th><th>症状</th><th>疫苗</th></tr>
+  <tr><td>摘要写成技术文档</td><td>第一段在讲架构历史</td><td>结论先行；每个术语换成钱和时间</td></tr>
+  <tr><td>只有架构没有组织</td><td>全文没有一个「人」字</td><td>教育波、所有权、版本锁步各占一节</td></tr>
+  <tr><td>数字拍脑袋</td><td>「预计提升约 50%」无出处</td><td>区间 + 复算式 + 回填计划</td></tr>
+  <tr><td>路线图没有日历锚</td><td>「第二阶段」= 什么时候？</td><td>对齐双周火车编号，里程碑带日期</td></tr>
+  <tr><td>写完即死</td><td>获批后无人再打开</td><td>活文档：季度复审 + 门禁数据回流 + 版本号</td></tr>
+</table>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 报告答辩现场</header>
+  <div class="body">
+    <p>五张卡，全是报告发出去之后会发生在你身上的事。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§6</span>真实项目作业：写它</h2>
+
+<div class="box">
+  <div class="box-title">Capstone：评估报告 v0.1（分三步，建议两周内）</div>
+  <ol>
+    <li><strong>用<a href="../reference/0003-migration-assessment-report-template.html">模板（参考手册 0003）</a>起稿，先写管理层摘要</strong>——最难的先写：它逼你在写正文之前就把结论、数字、刹车想清楚。写不出摘要＝裁决还没想清，回 §2 补证据</li>
+    <li><strong>现状地图数字填实</strong>：跑<a href="../reference/0002-inventory-commands.html">盘点命令手册</a>，规模、热区 Top 25、依赖图、继承树 + 钩子覆写清单（§3 第 1 条）落进文档；差距矩阵加 policy 完整度列；路线图对齐双周火车编号</li>
+    <li><strong>找一个友好的反对者评审一次</strong>：把演练卡 3 那句「为什么不干脆重写」真地问一遍；答不上来的问题记成 TODO——然后把这些 TODO 带进对话，我们逐个磨</li>
+  </ol>
+  <p style="margin:0">这份 v0.1 是八课作业的总回收口：L2 盘点、L3 接缝、L4 路线图、L5 特征测试、L6 四色标注、L7 首刀候选——全部是它的输入。</p>
+</div>
+
+<h2><span class="secno">§7</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：<a href="https://martinfowler.com/articles/is-quality-worth-cost.html">Is High Quality Software Worth the Cost?</a>（Martin Fowler，2019，2024 增补）——管理层摘要的经济论证原产地：内部质量是投资不是成本，附 Tornhill &amp; Borg 缺陷密度研究。</li>
+    <li><a href="../reference/0001-migration-analysis-map.html">方法地图（参考手册 0001）</a>第二次通读——六阶段总装视角：这次你带着自己的项目参数读，每阶段问一句「我的报告里这章在哪」。</li>
+    <li><a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">Wealthfront 模块化</a>重读 §路线评估与波次——与你的「先模块化、范式后定」同构的最接近案例。</li>
+    <li><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html">AWS 绞杀者指南</a>重读「何时不该用」——评审会上「为什么不重写」的弹药库。</li>
+  </ol>
+</div>
+
+<div class="nextup">
+  <strong>课程主线完结（8 / 8）</strong><br>
+  接下来这门课从「生产课程」转入「陪你交付」：把报告的任何一节（v0.1 即可）带进对话逐段过；作业回收后我会更新学习记录；<a href="../reference/0001-migration-analysis-map.html">方法地图</a>与<a href="../reference/0003-migration-assessment-report-template.html">报告模板</a>是长期参考，评审会前值得重读。
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">管理层摘要的第一段、继承树盘点的具体做法、policy 的 CI 校验规则怎么落、评审会被问倒的那个问题——任何一个都值得现在带进对话。报告是被挑战出来的，不是被写出来的。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Martin Fowler. <a href="https://martinfowler.com/articles/is-quality-worth-cost.html">Is High Quality Software Worth the Cost?</a>. 2019（2024 增补低质量成本度量）.</li>
+    <li id="f2">Adam Tornhill, Markus Borg. <a href="https://arxiv.org/abs/2203.04374">Prioritizing Defects and Technical Debt in Commercial Software</a>. arXiv:2203.04374.（低质量代码修复耗时 2 倍以上、缺陷密度 15 倍）</li>
+    <li id="f3">AWS. <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html">Strangler fig pattern — 何时不用</a>. Prescriptive Guidance.</li>
+    <li id="f4">本工作区. <a href="../reference/0003-migration-assessment-report-template.html">迁移评估报告模板</a>. 参考手册 0003.</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。报告的分数不在页数，在它能不能活着通过答辩。",
+  cards: [
+    {
+      title: "摘要的第一段",
+      context: "你把报告全文连同摘要发给管理层，CEO 只会读第一段。三个候选开头摆在你面前。",
+      options: [
+        { label: "结论先行：裁决+成本+周期+刹车", verdict: "good",
+          why: "「建议批准插件化增量迁移：N 季度、M 人·月、首季度末首个可观测里程碑；前三大风险与刹车条款见第 3 节」——<strong>一句话给完决策四要素</strong>。管理层摘要不是文档缩写，是独立决策文书；第一段没给结论，后面就不会被读了。" },
+        { label: "数字开头：现状成本量化", verdict: "ok",
+          why: "「一次常规修改的构建耗时 N 分钟 × 30+ 人 × 每天数十次＝年成本 W 工时」——有力，读者能立刻感到痛。但结论还悬着，读者要自己推导「所以你要我干嘛」。数字应紧跟结论之后出现，而不是替代结论。" },
+        { label: "背景开头：演进史铺垫", verdict: "bad",
+          why: "「本公司 App 始建于 20XX 年，历经数次架构演进……」——三段读完还不知道你要什么。背景是给评审看的，不是给批钱的人看的；<strong>管理层读完第一段就该知道批不批、批多少</strong>。" }
+      ],
+      source: { label: "第 1 课：分析的产品是决策", url: "../reference/0001-migration-analysis-map.html" }
+    },
+    {
+      title: "拿不出的数字",
+      context: "报告需要「现状质量的年成本」，但你们没有缺陷密度与修复时长的历史数据，而摘要明天就要交。",
+      options: [
+        { label: "区间+复算方法+回填计划", verdict: "good",
+          why: "用行业倍率框量级（Tornhill & Borg：低质量代码修复耗时 2 倍以上、缺陷密度 15 倍），明确标注「行业系数，本项目数据 8 周内回填」，附录写清换算式——<strong>诚实占位比精确编造值钱一百倍</strong>，且回填计划本身展示了治理能力。" },
+        { label: "先交定性版，数字留白待采", verdict: "ok",
+          why: "热区 Top 25 + 构建时间 + 双周火车上的等待成本，定性证据也真实。说服力打折但零风险，适合初版框架沟通；正式立项版必须补数。" },
+        { label: "拍一个看起来合理的数", verdict: "bad",
+          why: "评审会杀死一份报告的最快方式就是问「这个数怎么算的」。一个编造的数字被识破，<strong>整份报告的证据链一起陪葬</strong>——包括那些真实算过的部分。" }
+      ],
+      source: { label: "Fowler：低质量的成本度量", url: "https://martinfowler.com/articles/is-quality-worth-cost.html" }
+    },
+    {
+      title: "评审会：为什么不重写",
+      context: "架构评审会上，资深同事直接质疑：「30–50 万行反正都要动，为什么不干脆重写一个？」会议室安静了，都看你。",
+      options: [
+        { label: "三道分岔正面回答+刹车兜底", verdict: "good",
+          why: "① 规模与节奏：30–50 万行 × 双周发版，重写的需求冻结期业务接不接受，谁签字；② 案例：Airbnb、Wealthfront、Asana 全是增量，没有一家选择重写；③ 展示增量路线<strong>不是无限期共存</strong>——刹车条款与拆除制度证明它可控收口。同时诚实承认重写成立的边界（小规模、产品将退场），边界之外的论证才有力。" },
+        { label: "列重写风险清单防守", verdict: "ok",
+          why: "知识丢失、双轨期需求冻结、Feathers「重写陷阱」引文——防守有效但不完整：评审真正担心的是「增量会不会永远迁不完」，不展示刹车与收口，疑虑还在。" },
+        { label: "一句「业界都不这么干了」", verdict: "bad",
+          why: "评审会赢的是证据，不是姿态。一句话带过等于把论证责任推给对方的见识；贬低提问更会把中立者推向对方——<strong>这个问题是送分题，答案在报告第 3 章早就该写好</strong>。" }
+      ],
+      source: { label: "AWS：绞杀者何时不用（反面清单）", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html" }
+    },
+    {
+      title: "政治窗口与刹车",
+      context: "迁移是 CTO 力推的，立项窗口就在本月。团队私下担心：将来指标难看时，「停下来」在政治上根本不可能——没人敢跟推动者说项目该刹停。",
+      options: [
+        { label: "窗口快用，刹车写进立项书", verdict: "good",
+          why: "政治窗口是真实资产——组织抗体这次在你这边，立项速度要快。但<strong>把「能不能停」从将来的人情问题变成今天的条款问题</strong>：kill criteria（连续门禁未过/双栈税超标/里程碑倒退）+ 触发即停的预设动作 + 授权人，写进立项书一起签。CTO 现在愿意签刹车，远比将来愿意听你解释更容易。" },
+        { label: "口头承诺+风险登记册记录", verdict: "ok",
+          why: "拿到 CTO「数据不好可以调整节奏」的口头承诺并记入登记册，比没有强。但口头承诺在换届时、变压时、记忆模糊时失效——条款的半衰期比承诺长得多。" },
+        { label: "顺着窗口只报乐观面", verdict: "bad",
+          why: "把风险藏进附录、摘要只留收益——短期立项最快，但第一次指标倒退时，<strong>项目失去信任的同时你个人也失去信任</strong>。报告的可信度是复利资产，一次透支清零。" }
+      ],
+      source: { label: "Legacy Displacement：动机与组织维度", url: "https://martinfowler.com/articles/patterns-legacy-displacement/" }
+    },
+    {
+      title: "报告写完之后",
+      context: "报告获批，项目启动，一片好评。三个月后新同事问：报告里那些数据——热区、构建基线、双栈税——还更新吗？",
+      options: [
+        { label: "活文档：季度复审+数据回流", verdict: "good",
+          why: "报告是项目的宪法，不是纪念品：季度复审节点，门禁指标、桥数量曲线、双栈税实测回流进报告，带版本号与变更记录；路线图偏差走<strong>报告修订</strong>而不是会议口头决定——否则三个月后数字失真，下次评审从头再吵一遍。" },
+        { label: "里程碑节点大版本更新", verdict: "ok",
+          why: "合理的最低节奏。但刹车条款的燃料是门禁数据——它需要每趟双周火车都回流，等不到里程碑；数据管道建好了，复审只是顺手的阅读行为。" },
+        { label: "获批即归档", verdict: "bad",
+          why: "报告从「证据链」退化成「历史文件」的那一刻，项目失去了唯一的共同事实源——后面的争论都会绕过它，重演立项前的各说各话。<strong>写完即死是五种死法里最无声的一种</strong>。" }
+      ],
+      source: { label: "方法地图：六阶段是循环不是直线", url: "../reference/0001-migration-analysis-map.html" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。收官测验——这门课的全部就在这四问里。",
+  questions: [
+    {
+      q: "迁移评估报告的最终产品是什么？",
+      options: [
+        "完整详尽的文档集",
+        "被批准的迁移决策",
+        "可立即执行的任务",
+        "全自动的检查门禁"
+      ],
+      answer: 1,
+      why: "第 1 课的命题收官兑现：<strong>分析的产品是决策</strong>——报告写得再厚，没有产生一个被批准的决策，交付就没完成（§1）。文档、任务、门禁都是决策的载体与执行件。"
+    },
+    {
+      q: "Fowler 论证「内部质量值得投入」的核心角度是什么？",
+      options: [
+        "职业道德式的论证",
+        "士气与文化的论证",
+        "未来成本经济论证",
+        "用户体验层的论证"
+      ],
+      answer: 2,
+      why: "Fowler 的核心批判：用「专业性」论证质量等于预设了质量有成本，先输一半——正确姿势是<strong>经济论证</strong>：cruft 抬高每后续变更的单价，内部质量的投资回报是未来更便宜，高质量软件的成本是负数（§4）。"
+    },
+    {
+      q: "管理层摘要的正确开法是什么？",
+      options: [
+        "结论先行一页纸",
+        "背景与历史三段",
+        "技术细节全展开",
+        "风险清单打头阵"
+      ],
+      answer: 0,
+      why: "摘要第一段＝裁决 + 三个数字 + 风险与刹车 + 诉求——<strong>结论先行，顺序不可换</strong>（§4）。背景给评审、细节给团队、风险要跟在结论后面而不是替代结论。"
+    },
+    {
+      q: "你的项目里，plugin 的 policy 配置对依赖治理的直接价值是什么？",
+      options: [
+        "文档自动生成齐全",
+        "编译速度立竿见影",
+        "团队技能要求更低",
+        "依赖成为显式声明"
+      ],
+      answer: 3,
+      why: "policy 把能力与依赖从代码里的隐式（继承+import）变成配置里的<strong>显式声明</strong>——依赖图可从 policy 生成并在 CI 校验、差距矩阵多出 policy 完整度列、plugin 天然对齐切片定义（§3）。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

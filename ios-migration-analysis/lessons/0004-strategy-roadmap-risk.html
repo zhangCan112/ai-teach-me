@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0004 · 迁移策略与路线图：排序、里程碑与风险登记册</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0003-gap-analysis-and-seams.html">上一课</a></span>
+  <span>第 4 课 / 8</span>
+</header>
+
+<h1>迁移策略与路线图：排序、里程碑与风险登记册</h1>
+<p class="subtitle">第三份交付物。分析在此变成承诺——而承诺必须可证伪。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">第 2 课画了现状地图（交付物①），第 3 课圈了接缝与切片（交付物②）。本课把切片排成队、给里程碑定可观测的数字、开风险登记册——产出<strong>交付物③：策略与路线图</strong>。这也是拿去和管理层对齐的那份文档。课末作业直接产出你项目路线图的第一版波次安排。</p>
+</div>
+
+<h2><span class="secno">§1</span>排序：收益与风险预算的二维裁决</h2>
+
+<p>第 3 课留了一道悬而未决的张力：<strong>热区优先</strong>（高变更区早迁，缩短双栈共存）vs <strong>叶子优先</strong>（低风险练手，建立信心）。答案不是二选一，是<strong>波次（wave）</strong>：</p>
+
+<table>
+  <tr><th>波次</th><th>选什么</th><th>使命</th><th>退出判据</th></tr>
+  <tr><td>首发波</td><td>1–2 个低风险叶子切片</td><td>铺路：桥、开关、CI 门禁、回滚演练全跑通</td><td>一个切片全量 + 一次真实回滚演练成功</td></tr>
+  <tr><td>主攻波</td><td>热区切片按热度降序</td><td>吃掉双栈税大头；每个切片前置特征测试</td><td>Top 热区全部过桥或进入批次</td></tr>
+  <tr><td>收尾波</td><td>低变更区逐个决策：迁 / 不迁</td><td>收缩过渡架构，拆除第一批桥</td><td>旧路径依赖清零的模块拆桥</td></tr>
+</table>
+
+<p>裁决纪律浓缩成一句话：<strong>排序看收益，首发看风险预算，每个切片带着前置任务上路</strong>（热区切片的前置任务是特征测试——它出现在路线图上，作为显式的任务条目，而不是团队的自觉）。</p>
+
+<h2><span class="secno">§2</span>路线图的骨架与诚实的假设</h2>
+
+<p>纵向用绞杀三步撑起阶段（AWS）：<strong>Transform → Coexist → Eliminate</strong>；横向把切片填进波次<sup><a href="#f1">[1]</a></sup>。但路线图烂掉通常不是因为结构，而是因为<strong>没有写出假设</strong>。三个必须显式写下的产能假设：</p>
+
+<ol>
+  <li><strong>双栈税税率</strong>：落在未迁区的需求，工时要乘多少系数？（经验起点：1.2–1.5×，随覆盖率下降）</li>
+  <li><strong>迁移投入占比</strong>：团队多少比例的迭代容量投给迁移？Wealthfront 的参照——15 名工程师、7 个产品组、周更节奏下，模块化是"边转型边交付"做的，不是停业务做的<sup><a href="#f2">[2]</a></sup>。</li>
+  <li><strong>业务冻结线</strong>：什么情况下允许把迁移容量借给业务（以及借了怎么还）。</li>
+</ol>
+
+<blockquote>
+  "技术最多只占遗留问题的一半——工作方式、组织结构和领导力同样重要。"
+  <span class="who">— Cartwright / Horn / Lewis, <a href="https://martinfowler.com/articles/patterns-legacy-displacement/">Patterns of Legacy Displacement</a></span>
+</blockquote>
+
+<p>Legacy Displacement 观察到的"legacy 替换跑步机"：一轮轮 3–5 年的迁移项目，死因高度一致——<strong>BAU 业务需求与迁移计划脱节</strong>，差距越拉越大，最后整体废弃<sup><a href="#f3">[3]</a></sup>。路线图上的假设区就是给这个死因打的疫苗：假设破了就重新校准计划，而不是假装计划没破。</p>
+
+<h2><span class="secno">§3</span>里程碑：可观测指标，不是完成百分比</h2>
+
+<p>"迁移完成 60%"是不可证伪的话术。里程碑必须是仪表盘上会动的数字：</p>
+
+<table>
+  <tr><th>指标类别</th><th>例子</th><th>出处</th></tr>
+  <tr><td>构建效率</td><td>功能改动后重建耗时：45 秒 → 15 秒</td><td>Asana 模块化的真实里程碑<sup><a href="#f4">[4]</a></sup></td></tr>
+  <tr><td>覆盖率燃尽</td><td>生产环境 SwiftUI 页面占比；双栈维护文件数逐月下降曲线</td><td>Airbnb：&gt;500 组件、约 200 整页上线<sup><a href="#f5">[5]</a></sup></td></tr>
+  <tr><td>质量门禁基线</td><td>崩溃率、页面性能分、滚动卡顿率——迁移不得使其倒退</td><td>Airbnb 性能实验与治理<sup><a href="#f6">[6]</a></sup></td></tr>
+  <tr><td>交付速度</td><td>热区页面需求 lead time（迁完后应下降）</td><td>"迁了之后哪个数字变好"的兑现</td></tr>
+</table>
+
+<p>注意最后一条：你在第 3 课目标一页纸上写的"迁了之后哪个数字变好"，必须在这里长出具体的数字——否则整个迁移从头到尾都在为一个没人核对过的承诺干活。</p>
+
+<h2><span class="secno">§4</span>风险登记册：活文档，不是许愿单</h2>
+
+<p>风险登记册（Risk Register）是三份交付物里唯一<strong>贯穿迁移全程</strong>的文档——分析阶段开册，每个评审节点更新。一条合格的风险条目：</p>
+
+<pre><code>R-07  支付模块特征测试通过率不足，切片被迫推迟
+  概率: 中 ｜ 影响: 高（热区双栈税持续）
+  缓解: 特征测试前置任务 8/31 前完成（负责人: 李雷）
+  回滚: 切片顺延一个波次，flag 保持关闭
+  触发器: 8/31 通过率 &lt; 90% 即触发顺延评审
+  状态: 进行中（7/28 更新）</code></pre>
+
+<p>三条几乎必然置顶的常客（都来自你第 2 课的盘点数据）：</p>
+<ol>
+  <li><strong>低覆盖 × 高热区</strong>：安全网缺失的最大单点；</li>
+  <li><strong>Bus factor = 1 的模块</strong>：人的风险（Tornhill 的 truck factor）；</li>
+  <li><strong>组织抗体</strong>：Legacy Displacement 的原词 corporate antibodies——中间管理层用旧流程把新做法"排异"掉（他们的案例里，团队填变更单的时间比写代码还多）<sup><a href="#f3">[3]</a></sup>。</li>
+</ol>
+
+<h2><span class="secno">§5</span>度量门禁与刹车条款</h2>
+
+<p><strong>门禁（gate）</strong>是每个切片的验收线：崩溃率不升、性能分不倒退、新代码覆盖率 ≥ 基线、开关可一键回滚——不达标的切片不进灰度下一档。Airbnb 在铺开前的多轮性能实验就是门禁思维<sup><a href="#f6">[6]</a></sup>。</p>
+
+<p><strong>刹车条款（kill criteria）</strong>是路线图上预先写明的停车条件，例如：</p>
+<ul>
+  <li>连续 2 个切片门禁未过 → 降速，插入两周加固期（补测试、修桥）；</li>
+  <li>核心质量指标连续 2 个迭代倒退 → 暂停新切片，复盘后再启；</li>
+  <li>双栈税实测持续 &gt; 假设值 1.5× 且无法谈判冻结 → 重排波次，热区提前。</li>
+</ul>
+
+<p>刹车条款的价值在于<strong>预先</strong>约定：危机时刻没人有空理性讨论规则。还有一笔要摆上台面的账——Legacy Displacement 的提醒：过渡架构是"买风险缓解期权"，容易被看成待砍的浪费，<strong>要把风险缓解的价值显式量化，才能追踪这笔投资划不划算</strong><sup><a href="#f3">[3]</a></sup>。你的路线图附录里应该有这一页。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 路线图裁决</header>
+  <div class="body">
+    <p>五张卡，都是路线图评审会上真实会吵起来的问题。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§6</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">产出路线图 v1（约 60 分钟，本课作业较重）</div>
+  <ol>
+    <li><strong>波次表</strong>：把你的切片清单填进首发/主攻/收尾三波，主攻波按热区降序；每个热区切片写明前置任务</li>
+    <li><strong>三个可观测里程碑</strong>：每个给"基线 → 目标"的具体数字（对照 §3 的四类指标）</li>
+    <li><strong>风险登记册首版 5 条</strong>：按 §4 的字段格式写，其中至少 1 条组织类风险</li>
+    <li><strong>刹车条款 2–3 条</strong>：和你的管理层版本对齐后再定稿</li>
+  </ol>
+  <p style="margin:0">加上前两课的盘点和接缝清单，<strong>你的三份交付物已经齐了</strong>——这就是第 8 课评估报告的直接素材。贴回来，我按管理层评审的严苛程度帮你过一遍。</p>
+</div>
+
+<h2><span class="secno">§7</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html">AWS Prescriptive Guidance: Strangler fig pattern</a>（15 分钟）——Transform/Coexist/Eliminate 的工程化表述、回滚与最佳实践清单，是路线图阶段结构的直接依据。</li>
+    <li><a href="https://martinfowler.com/articles/patterns-legacy-displacement/">Patterns of Legacy Displacement</a> 第二次精读，这次只读"Successfully deliver the parts"与组织章节——Canary/Dark Launching 模式、跑步机死因、corporate antibodies、过渡架构的价值量化。</li>
+    <li><a href="https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist">Asana: Scaling a Mature iOS Codebase with Tuist</a>（15 分钟）——30 万行单 target 项目怎么把"构建时间 45s→15s"做成里程碑，以及工具选型如何为风险控制服务。</li>
+  </ol>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 5 课《共存工程：桥、特征测试与过渡架构的拆除》——路线图铺好后，工程上怎么把共存期过稳：互操作桥的工程细节、特征测试怎么写才有效、桥什么时候拆。<br>
+  <a href="0005-coexistence-engineering.html">进入第 5 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">里程碑数字定不准基线？风险条目写到第 3 条就写不下去？刹车条款不知道该多严？把你项目的真实约束（团队规模、发版节奏、业务硬约束）带进对话，我们现场把路线图 v1 磨出来。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">AWS Prescriptive Guidance. <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html">Strangler fig pattern</a>.</li>
+    <li id="f2">Matthew Bommer. <a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">XcodeGen and the quest to modularize the Wealthfront iOS app</a>. Wealthfront Engineering, 2026.</li>
+    <li id="f3">Ian Cartwright, Rob Horn, James Lewis. <a href="https://martinfowler.com/articles/patterns-legacy-displacement/">Patterns of Legacy Displacement</a>. martinfowler.com, 2024.</li>
+    <li id="f4">Asana. <a href="https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist">Scaling a Mature iOS Codebase with Tuist</a>.</li>
+    <li id="f5">Bryn Bodayle. <a href="https://medium.com/airbnb-engineering/unlocking-swiftui-at-airbnb-ea58f50cde49">Unlocking SwiftUI at Airbnb</a>. Airbnb Engineering, 2023.</li>
+    <li id="f6">Cal Stephens, Miguel Jimenez. <a href="https://airbnb.tech/mobile/understanding-and-improving-swiftui-performance">Understanding and Improving SwiftUI Performance</a>. Airbnb Engineering, 2025.</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。注意：从这课起，正确答案经常是'两个都对，但要分先后'——那是顾问真正值钱的地方。",
+  cards: [
+    {
+      title: "主攻波第二刀",
+      context: "首发波（设置页）顺利全量。主攻波候选：① 支付页（热区 Top1，覆盖 12%，特征测试 8 月中才有空排）② 订单列表页（热区 Top3，覆盖 40%，数据接缝已就绪）③ 个人资料页（热区 Top5，覆盖 61%）。",
+      options: [
+        { label: "订单列表页先上，支付页随后", verdict: "good",
+          why: "风险调整后的收益排序：<strong>热度相近时，覆盖率高、前置就绪的先走</strong>。订单列表顺路验证数据接缝的完整形态（迁移模式可复制）；支付页特征测试到位后紧随。这不违反'热区优先'——支付的前置任务本身就在关键路径上，路线图如实反映即可。" },
+        { label: "坚持热度排序，支付页先上", verdict: "ok",
+          why: "'严格按热度'有一致性的好处（排序规则简单，团队不纠结）。但 12% 覆盖上热点，等于把首发波攒的安全感一次押完——规则的价值低于风险预算的价值时，规则该让路。" },
+        { label: "个人资料页先上，最安全", verdict: "bad",
+          why: "已经过了首发波还继续挑最安全的迁，等于永远绕开真实难度：热区 Top1 的双栈税每两周都在付，而模式验证（数据接缝、低覆盖热区的护航）一直没发生。'安全感'不产生收益。" }
+      ],
+      source: { label: "AWS：按测试覆盖与变更频率选切片", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html" }
+    },
+    {
+      title: "汇报时刻",
+      context: "季度评审会。CEO 问：'这个迁移现在完成了百分之多少？'你手里的仪表盘有：SwiftUI 页面占比 23%、双栈文件燃尽曲线、崩溃率基线、构建耗时、热区 Top10 迁移状态表。",
+      options: [
+        { label: "给仪表盘：四类指标 + 燃尽曲线", verdict: "good",
+          why: "把'百分比'的问题升级成'哪些数字'的回答：SwiftUI 占比 23%（有明确分母）、热区 Top10 已迁 3、崩溃率持平、构建耗时 -18%。CEO 可以自己看到进度和健康度——<strong>可证伪的承诺才叫汇报，不可证伪的叫安慰</strong>。" },
+        { label: "估算个百分比回答，比如 30%", verdict: "bad",
+          why: "一旦报了百分比，后续每季都会被追问'到 40% 了吗'，而分子分母从未定义过。更糟的是它会诱导'按百分比排工作'——专挑便宜的迁来涨数字。指标定义权不能让渡。" },
+        { label: "报已完成切片数：7 个", verdict: "ok",
+          why: "比百分比诚实（至少可数），但缺分母和难度权重：7 个设置类页面和 7 个支付级页面不是一种东西。补上'总切片数 + 热区覆盖率'就升级成 good 答案。" }
+      ],
+      source: { label: "Asana：构建时间作为里程碑", url: "https://asana.com/inside-asana/scaling-a-mature-ios-codebase-with-tuist" }
+    },
+    {
+      title: "第 9 个月的疲劳",
+      context: "迁移进行 9 个月：40% 页面已迁，但产品需求持续砸在未迁区，实测双栈税 1.6×（假设是 1.3×），团队两季度没休完假，上个迭代门禁首次未过。",
+      options: [
+        { label: "触发刹车条款 + 重新校准路线图", verdict: "good",
+          why: "这正是刹车条款存在的时刻（§5）：门禁未过 → 降速加固；实测税超假设 1.5× → 重排波次，把未迁最大热区提前，并拿着 1.6× 的实测数据去和管理层谈需求冻结或加人。<strong>跑步机的死因就是计划不随现实校准</strong>——校准不是失败，是机制在工作。" },
+        { label: "冲刺一把，把主攻波赶完", verdict: "bad",
+          why: "疲劳 + 门禁已破 + 冲刺 = 教科书级事故配方。Legacy Displacement 的案例里，'用更大投入掩盖计划与现实脱节'的组织最后连旧系统都没能退役。" },
+        { label: "暂停迁移，全力交付业务需求", verdict: "bad",
+          why: "共存期冻结是最贵的状态：过渡架构无人维护开始腐烂、双栈税照付、团队士气归零，重启成本远高于降速。正确动作是降速校准，不是停车。" }
+      ],
+      source: { label: "Legacy Displacement：跑步机与再校准", url: "https://martinfowler.com/articles/patterns-legacy-displacement/" }
+    },
+    {
+      title: "风险条目质检",
+      context: "风险登记册评审，三条候选条目：A.「支付迁移可能出问题，需要小心」 B.「支付模块覆盖率 12%；缓解：特征测试前置 8/31 完成（李雷）；回滚：flag 关闭；触发：通过率<90% 推迟切片」 C.「计划给支付补测试」。",
+      options: [
+        { label: "B 入册，A/C 退回", verdict: "good",
+          why: "B 具备合格条目的全要素：<strong>可观察的风险载体（覆盖率数字）、有截止日的缓解、具名负责人、一行可执行的回滚、明确的触发器</strong>。A 是情绪，C 是任务不是风险——但 C 可以挂到 B 的缓解字段里，信息不浪费。" },
+        { label: "三条都入册，宁多勿漏", verdict: "bad",
+          why: "登记册的价值在于信噪比。装满'要小心''要补测试'这种条目，评审时要花时间过滤噪音，真正需要盯的（B 类）反而被稀释。登记册不是笔记本。" },
+        { label: "只收 B，C 删掉", verdict: "ok",
+          why: "信噪比对，但丢结构：C 是 B 的缓解动作，应该作为子任务挂在 B 下面进入排期——登记册与排期系统要有引用关系，否则缓解就成了空头支票。" }
+      ],
+      source: { label: "课程 §4：风险条目的合格线", url: "https://martinfowler.com/articles/patterns-legacy-displacement/" }
+    },
+    {
+      title: "组织抗体初现",
+      context: "新 SwiftUI 页面需要特性开关灰度。发布流程负责人（非迁移团队）要求：每个灰度档位都走完整的老式发布评审，单次评审排队 2 周——'流程对所有人一视同仁'。",
+      options: [
+        { label: "升级为组织风险，推动流程分级", verdict: "good",
+          why: "这就是 corporate antibodies 的标准形态：没人恶意，但旧流程把新做法排异掉（Displacement 案例：团队填变更单的时间超过写代码）。动作：① 登记册立条目（影响：每切片 +2 周）；② 拿首发波的安全记录论证'开关回滚类变更适用快速通道'；③ 找流程负责人的上级对齐——<strong>这是管理层要替你解决的问题，也是他们花钱请顾问的价值所在</strong>。" },
+        { label: "遵守流程，把排队时间排进计划", verdict: "ok",
+          why: "短期务实——先让项目跑起来。但每切片 2 周的流程税会累积成路线图的系统性延误，且先例会让后续所有灰度都被锁进慢轨。合规的同时必须把这笔税显式记入假设区并寻求豁免。" },
+        { label: "绕过评审直接灰度", verdict: "bad",
+          why: "用违规对抗官僚：一旦出事（灰度恰恰是'可能出事'的地方），整个迁移项目丧失流程信用，后续所有谈判筹码清零。灰度机制本来就是要和发布体系共存的。" }
+      ],
+      source: { label: "Legacy Displacement：Corporate Antibodies 案例", url: "https://martinfowler.com/articles/patterns-legacy-displacement/" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。这一课的概念最容易被'听起来都对'糊弄过去——注意精确表述。",
+  questions: [
+    {
+      q: "路线图里程碑的正确定义方式是什么？",
+      options: [
+        "已完成迁移工作的百分比",
+        "关键可观测指标的达成值",
+        "已成功上线切片的总个数",
+        "团队承诺交付日期的清单"
+      ],
+      answer: 1,
+      why: "里程碑 = <strong>仪表盘上会动的数字</strong>：构建耗时、生产覆盖率、崩溃率、热区 lead time（§3）。百分比不可证伪且会被操纵；切片数缺分母；日期清单是排期不是里程碑。"
+    },
+    {
+      q: "双栈共存税（coexistence tax）指的是什么？",
+      options: [
+        "过渡架构代码的维护成本",
+        "两套构建流水线的许可费",
+        "未迁区域每迭代双份实现",
+        "团队需同时掌握两套框架"
+      ],
+      answer: 2,
+      why: "双栈税 = 需求落在未迁区域时的<strong>双份实现/同步成本</strong>，是共存期最大的隐性成本，也是热区早迁的排序依据（§2）。A 是另一笔要单独量化的账（过渡架构的期权成本）。"
+    },
+    {
+      q: "风险登记册区别于风险列表的本质特征是什么？",
+      options: [
+        "每条风险都有编号和优先级",
+        "记录了历史风险的处置记录",
+        "覆盖技术之外的组织类风险",
+        "持续更新并绑定负责人回滚"
+      ],
+      answer: 3,
+      why: "登记册是<strong>治理工具</strong>：活文档 + 具名问责 + 触发器 + 回滚预案，随评审节点更新（§4）。编号和覆盖面是形式，持续性问责才是本质。"
+    },
+    {
+      q: "刹车条款（kill criteria）应该在什么时候约定？",
+      options: [
+        "路线图定稿时预先约定",
+        "出现问题之后再立即补上",
+        "每次复盘会上重新讨论",
+        "等管理层提出质询再说"
+      ],
+      answer: 0,
+      why: "刹车条款的价值在<strong>预先</strong>：危机时刻没人有空理性讨论规则（§5）。事后补的条款永远带着'为上次背锅'的立场，复盘会重议则会不断移动球门。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

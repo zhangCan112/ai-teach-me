@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 4 课 · 能力接缝（seam）：一个接口，千种世界</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 第 4 课 · 约 15 分钟</span>
+  <h1>能力接缝（seam）：一个接口，千种世界</h1>
+  <p class="lede">"换一个 provider 换掉整个产品"这句话到底怎么实现？本课解剖 dsh 最有设计味道的概念——能力接缝，也是你框架对比学习目标的关键论据。</p>
+
+  <h2>一、接缝 = 三个角色的组合</h2>
+  <p>官方定义：一个 <span class="term"><strong>seam（接缝）</strong></span> 是一项可替换能力，由三个角色构成：<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">[能力 Seams 文档]</a></p>
+  <table>
+    <tr><th>角色</th><th>职责</th><th>以 <code>ctx.fs</code> 为例</th></tr>
+    <tr><td><strong>Service Definition</strong></td><td>声明接口</td><td><code>ctx.fs</code>：文件系统接口本体</td></tr>
+    <tr><td><strong>Service Provider</strong></td><td>实现它</td><td><code>fs-local</code>（本地）/ <code>fs-sandbox</code>（沙箱）/ <code>fs-ssh</code>（远程）</td></tr>
+    <tr><td><strong>Consumer</strong></td><td>使用它（通常是面向模型的工具）</td><td><code>tool-fs</code>：模型可见的文件工具</td></tr>
+  </table>
+  <blockquote><strong>三个角色可以由一个包兼任，但"只占一个角色"不算接缝；添加一项能力，意味着把三角一并设计。</strong></blockquote>
+  <p>消费者只认接口（第 2 课的 ctx 键寻址），所以实现可以整体替换——这就是第 1 课"换一个实现、换整个产品"承诺的兑现处。</p>
+
+  <h2>二、"执行世界"：为什么换文件系统会连坐搬家</h2>
+  <p>官方架构文档点名了一个精妙设计：<strong>文件系统 provider 和子进程 provider 共享同一个"执行世界"（execution world）</strong>。把它们指向远程沙箱，<strong>Bash、PTY、LSP 会一起跟着搬过去，不需要任何 provider 专用 fork</strong>。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#能力-seam">[架构文档 · 能力 seam]</a></p>
+  <p>在官方的接缝图谱里能直接看到这个"世界"的形状——SSH 那条线：</p>
+  <pre><code>ctx.ssh（SSH 连接服务）
+   ├─→ fs-ssh        （在 SSH 上实现 ctx.fs   接口）
+   ├─→ sandbox-ssh   （在 SSH 上实现 ctx.sandbox 接口）
+   └─→ subprocess-ssh（在 SSH 上实现 ctx.subprocess 接口）</code></pre>
+  <p>也就是说：agent 在远程机器上读文件、跑命令、起终端、补全代码，<strong>模型工具一个都不用改</strong>——因为 <code>tool-fs</code>、<code>tool-bash</code>、<code>tool-lsp</code> 这些消费者面对的接口没变，变的只是接口背后的世界。</p>
+  <p>对比其他框架：很多 harness 的"工具"直接内置"在本机执行"的假设，想远程化就要逐个工具改造。dsh 把"在哪执行"做成了接口背后的自由变量——这是你做框架对比时值得写进笔记的一条。</p>
+
+  <h2>三、同一个接口，千变万化的实现</h2>
+  <p>接缝图谱里还有一条特别能说明设计意图的 seam——<code>ctx.subagents</code>（子代理提供方）。同一个接口背后，官方图谱列出的实现包括：</p>
+  <table>
+    <tr><th>实现</th><th>含义</th></tr>
+    <tr><td><code>subagent-spawn-in-process</code></td><td>在进程内新建一个子 agent</td></tr>
+    <tr><td><code>subagent-fork-in-process</code></td><td>在进程内 fork 一个子 agent</td></tr>
+    <tr><td><code>subagent-dsh-sdk</code></td><td>通过 dsh SDK 委派</td></tr>
+    <tr><td><code>subagent-acp</code></td><td>委派给 ACP 协议的另一端</td></tr>
+    <tr><td><code>subagent-claude-code</code> / <code>subagent-codex</code></td><td><strong>把一个轮次委派给另一个产品</strong>（Claude Code / Codex）</td></tr>
+  </table>
+  <p class="cite">来源：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">能力 Seams 与核心服务（官方图谱）</a>。"从新建一个子 agent，到把轮次委派给另一个产品"——官方原文就是这么描述这条 seam 的变化幅度的。</p>
+  <p>这正是接缝的哲学：<strong>接口稳定，世界随便换</strong>。agent 团队（Agent Teams）、远程执行、跨产品协作，全都是"换个 provider"级别的改动。</p>
+
+  <h2>四、顺带认识几个高频接缝</h2>
+  <table>
+    <tr><th>ctx 键</th><th>已知实现</th><th>直接消费方</th></tr>
+    <tr><td><code>ctx.llm</code></td><td><code>llm-deepseek</code>、<code>llm-pi-ai</code>、<code>llm-replay</code>（测试用回放）</td><td>agent-loop、compaction-basic</td></tr>
+    <tr><td><code>ctx.shell</code></td><td><code>bash-local</code>、<code>bash-sandbox</code>、<code>pwsh-local</code></td><td>tool-bash、tool-pwsh</td></tr>
+    <tr><td><code>ctx.approval</code></td><td>审批策略</td><td>tool-bash、tools（注册表）</td></tr>
+    <tr><td><code>ctx.sessionPersistence</code></td><td><code>session-persistence-jsonl</code></td><td>agent-loop、session-query 等</td></tr>
+  </table>
+  <p class="cite">注意 <code>llm-replay</code>：连"测试时回放录制好的模型响应"都是一个 provider 实现——测试基础设施和产品功能住在同一个接口后面。</p>
+
+  <h2>五、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>seam = Service Definition + Service Provider + Consumer 三角；少一个角色就不是 seam。</li>
+    <li>fs / subprocess / sandbox / shell / terminals 共享一个"执行世界"；指向 SSH 或沙箱，Bash、PTY、LSP 一起搬家。</li>
+    <li>subagent 接口背后从"进程内新建子 agent"到"委派给 Claude Code"——接口稳定，世界随便换。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>打开官方<strong>《能力 Seams 与核心服务》图谱</strong>（一张大图 + 一张角色表），用 Ctrl+F 找 <code>ctx.fs</code> 和 <code>ctx.subagents</code>，亲手验证一遍本课讲的关系：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">docs/capability-seams.zh.md</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>想深挖某条具体 seam（比如审批流、沙箱策略、压缩 compaction）的实现分工，直接在对话里问我。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><a href="0005-patches-and-composition.html"><strong>第 5 课 · patch 与组合</strong></a>——理论篇收官：如何不动一行源码，用 patch 分层换掉 dsh 配置树里的任何一条目，并实际运行 <code>dsh --dump-config</code> 看你机器上的插件树。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <a href="0003-turn-flow-and-event-domains.html">← 第 3 课</a>
+    <span><a href="../reference/glossary.html">术语表</a> · 第 4 课 / 理论篇</span>
+    <span>第 5 课 →（<a href="0005-patches-and-composition.html">已发布</a>）</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '一个"能力接缝（seam）"由哪三个角色构成？',
+    options: ['核心内核、补丁、配置文件', '模型、工具、会话日志', '声明接口、实现者、消费者', '前端界面、后端服务、数据库'],
+    answer: 2,
+    explain: 'Service Definition 声明接口，Service Provider 实现它，Consumer 使用它（通常是面向模型的工具）。三个角色可以由一个包兼任，但只占一个角色不算 seam；添加能力意味着把三角一并设计。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">能力 Seams 文档</a>'
+  },
+  {
+    q: '在 dsh 中"添加一项新能力"，正确的说法是：',
+    options: ['把三角角色一并设计出来', '直接修改 agent-loop 的源码', '给特权核心打一个热修复', '等官方发版把功能并入'],
+    answer: 0,
+    explain: '单一角色本身不是 seam，添加一项能力 = 把 Service Definition、Service Provider、Consumer 三者一并设计。改 agent-loop 源码恰恰是 dsh 架构最不鼓励的路径——它是挂载在 ctx.agentLoop 上的可替换插件。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#能力-seam">架构文档 · 能力 seam</a>'
+  },
+  {
+    q: '把 ctx.fs 指向远程沙箱后，会跟着"搬家"的是：',
+    options: ['只有读文件的 tool-fs 工具', 'Bash、PTY、LSP 全执行世界', '会话日志与持久化后端', '浏览器里的整个 Web 界面'],
+    answer: 1,
+    explain: '文件系统与子进程 provider 共享同一个执行世界：指向远程沙箱，Bash、PTY、LSP 一并搬过去，无需 provider 专用 fork。SSH 线就是实证：fs-ssh、sandbox-ssh、subprocess-ssh 都构建在 ctx.ssh 之上。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#能力-seam">架构文档 · 能力 seam</a>'
+  },
+  {
+    q: '下列哪一个是 ctx.subagents 这条 seam 的真实实现？',
+    options: ['subagent-email-sender', 'subagent-quantum-compute', 'subagent-database-pool', 'subagent-claude-code'],
+    answer: 3,
+    explain: '官方图谱列出的实现：subagent-spawn-in-process、subagent-fork-in-process、subagent-dsh-sdk、subagent-acp、subagent-claude-code、subagent-codex——从进程内新建子 agent，到把轮次委派给另一个产品（Claude Code / Codex）。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">能力 Seams 图谱</a>'
+  },
+  {
+    q: '一个工具的 schema 被并入系统提示词，发生在：',
+    options: ['模型发回第一次响应时', '工具在 ctx.tools 注册时', 'turn/end 之后的清理阶段', '会话日志被压缩的时候'],
+    answer: 1,
+    explain: '工具在 ctx.tools 注册后，其 schema 自动加入提示词组装（core/system-prompt 的职责）——所以"给模型加一个能力"只是注册一个工具，组装是框架的事。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#where-new-behavior-goes">架构文档 · 新行为的归属位置</a>'
+  }
+]);
+</script>
+</body>
+</html>

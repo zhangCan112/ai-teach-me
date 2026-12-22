@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课 · 路由器提示词精读：/poteto-mode 的五节宪法</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 3 课 · 约 20 分钟</span>
+  <h1>路由器提示词精读：<code>/poteto-mode</code> 的五节宪法</h1>
+  <p class="lede"><code>skills/poteto-mode/SKILL.md</code> 全文只有一百来行，却决定了整套 pstack 怎么运转。它是唯一常驻上下文的文件，所以只放<strong>横切规矩和索引</strong>，不放具体流程。这一课逐节读它：Non-negotiables、Principles、Autonomy、Subagents、Writing the reply，以及 Playbooks 路由。</p>
+
+  <h2>一、Non-negotiables：十一条"看到就触发"的硬规则</h2>
+  <p>原文位置：<a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/SKILL.md">poteto-mode/SKILL.md · Non-negotiables</a>。开头两条元规则先立住：</p>
+  <div class="prompt">The Principles section below grounds every trigger. <span class="hl">In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose leaf SKILL.md you read this session.</span>
+
+The remaining triggers live only here:</div>
+
+  <table>
+    <tr><th>触发条件（看到什么）</th><th>必须做什么</th><th>它在防什么</th></tr>
+    <tr><td>第一条消息</td><td>复述用户目标 + 满足它的最小改动，<strong>然后直接继续</strong>；每个子代理 brief、PR 的 <code>## Why</code>、最终报告都以目标开头</td><td>防理解跑偏；但不等你确认（不阻塞）</td></tr>
+    <tr><td>启动任何 agent（Task 子代理或 Project worker）</td><td>kickoff 第一行必须是 <code>Read &lt;path&gt;/worker.md before anything else.</code></td><td>operator 的规则只住在 slash 加载的技能里，不这样传就丢</td></tr>
+    <tr><td>一个<strong>跑一下就能定</strong>的分叉</td><td>按 Prototype 做原型，不问人</td><td>把"实验能回答的问题"从人手里拿回来</td></tr>
+    <tr><td>写代码</td><td>先命名数据形状；跨函数边界 → <strong>architect</strong>；扇出 → <strong>swarm</strong>；比稿 → <strong>arena</strong>；争议设计 → <strong>interrogate</strong></td><td>防"第一版形状锁死"与"并行乱写"</td></tr>
+    <tr><td>散文（包括你的回复）</td><td>过 <strong>unslop</strong>；文档 / PR 描述 / commit 信息走 <strong>technical-writing</strong></td><td>防 AI 腔与歧义</td></tr>
+    <tr><td>提交前 / 评审前</td><td>提交前 <code>/deslop</code>（来自 <code>cursor-team-kit</code>，不在 pstack 内）；评审前 <strong>no-comments</strong></td><td>防赘述注释、死兼容与越界改动进 diff</td></tr>
+    <tr><td>交付 UI / IDE / CLI</td><td>用 <code>control-ui</code> 或 <code>control-cli</code> 真实驱动界面</td><td>证明行为要像用户一样跑</td></tr>
+    <tr><td>一个你测出来的数字</td><td>过 <strong>benchmark-checklist</strong></td><td>防"看起来的加速"来自错误测量</td></tr>
+    <tr><td>PR 状态 / 落地绿栈</td><td>PR 状态走 <strong>Babysit</strong> playbook；落地走 <strong>Shipping</strong> playbook（不用 Cursor 自带 babysit）</td><td>合并与验证是两件事，各有纪律</td></tr>
+    <tr><td>Bot 评审评论</td><td>逐条按其实质判断（"judge each on its merits"）</td><td>不迷信 bot，也不无视真发现</td></tr>
+    <tr><td>长任务或无人值守</td><td>用 <strong>show-me-your-work</strong> 留决策日志</td><td>让回来的人审"决定"而不是翻整晚聊天</td></tr>
+  </table>
+  <p class="small">写法上的讲究：每条都是"<strong>触发条件 → 动作/工具名</strong>"，没有解释为什么；具体理由在各技能与 playbook 里。路由器像目录，不像教科书。</p>
+
+  <h2>二、Principles：索引在这里，规则在叶文件里</h2>
+  <p>紧接着是 24 条原则的<strong>内联索引</strong>：每条只有 <strong>名字（加粗）+ 一句话说明何时适用</strong>，分五组——Core(10) / Architecture(6) / Verification(5) / Delegation(2) / Meta(1)。规则是：</p>
+  <ul>
+    <li><strong>"Read the leaf skill in full for any principle you apply."</strong> 索引只告诉你何时用；真要用时必须读对应 <code>principle-*</code> 叶文件。</li>
+    <li>叶文件名字 = <code>principle-&lt;title&gt;</code>，kebab-case，去标点（唯一特例：Sequence Work into Verifiable Units 写成 <code>principle-sequence-verifiable-units</code>）。</li>
+    <li><strong>"Cite only principles whose leaf SKILL.md you read this session."</strong> 没读过叶文件不许在回复里点名——防止套话。</li>
+    <li>回复要写清"原则 + 它改变的具体选择"。作者原话："In your reply, name each principle that shaped a decision and the specific choice it changed."</li>
+  </ul>
+  <div class="what-teaches"><strong>为什么用名字？</strong>一个名字指向一条完整规则（agent 已经读过），所以一句 <code>apply prove it works</code> 比一整段解释更准、更短。第 8 课会专门学 24 条原则。</div>
+
+  <h2>三、Autonomy：什么不问、什么必停、什么话是开关</h2>
+  <div class="cols2">
+    <div class="card">
+      <h4>✅ Just do it</h4>
+      <p class="small">"Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking."</p>
+      <h4>⛔ Always pause</h4>
+      <p class="small">不可逆写操作："force-push to shared branches, deploys, data deletion, customer messages."</p>
+    </div>
+    <div class="card">
+      <h4>🔑 Session overrides</h4>
+      <p class="small">"Don't stop" / "going to bed" / "run until done" / "be fully autonomous" → 继续干、停止提问。</p>
+      <h4>🙅 No is an acceptable answer</h4>
+      <p class="small">被问要不要做、被邀请加范围、被展示一个方案时，给真实判断：可以拒绝、反驳、说"this doesn't earn its place"。"Agreement is not the default, candor over sycophancy."</p>
+    </div>
+  </div>
+  <p>注意边界的设计：不是"问所有事"，也不是"什么都干"——<strong>可逆的（包括发团队消息、更新工单）直接做，不可逆的四类必须停</strong>。这条原则对应 <code>never-block-on-the-human</code>。而 "No is an acceptable answer" 是给 agent 的"反谄媚"条款：pstack 宁可 agent 说出"这个不值得做"。</p>
+
+  <h2>四、Subagents：委派纪律</h2>
+  <ul>
+    <li><strong>用对类型：</strong>playbook 步骤里直接派生的一律 <code>subagent_type: "poteto-agent"</code>；路由技能（<code>interrogate</code>、<code>swarm</code>）自己设类型，尊重它。</li>
+    <li><strong>每个 Task 调用的默认值：</strong><code>run_in_background: true</code>、agent 模式（readonly 会剥掉 MCP）、<strong>给文件指针而不是内联上下文</strong>、每个角色显式模型；Project worker 也一样。</li>
+    <li><strong>按角色配模型：</strong><code>/setup-pstack</code> 写设置文件（每角色一行覆盖默认；缺行回退默认；<code>inherit-parent</code>/<code>auto</code> = 继承父对话模型并派生通用子代理）。v0.15.51 的默认示例：代码/散文/判断 <code>claude-opus-5-5-xhigh-fast</code>；机械琐碎编辑 <code>claude-opus-5-5-high-fast</code>；评审/设计面板每个 runner 分别跑 <code>claude-fable-5-2-high</code>、<code>claude-opus-5-5-high-fast</code>、<code>gemini-4-neon-xhigh</code>。<span class="small">（模型 slug 随版本变化，只作示例。）</span></li>
+    <li><strong>"Match the model to the job."</strong> 在角色默认基础上保持家族、按难度升降档（最难升一档，判断降一档，日常降两档以上），任何角色不超过 xhigh；验证固定用 swarm workers 模型；slug 被拒就永远不要再传，回退并说明。</li>
+    <li><strong>"You own every subagent's work."</strong> 主对话要审 diff、写自己的总结；第二意见 = 同一提示词发给<strong>另一厂商</strong>的模型。</li>
+    <li><strong>默认用新鲜子代理：</strong>修复轮、跟进、重试、下一个队列项都给一个带原始 brief + 后续指示 + 前任报告与分支的<strong>新</strong>子代理；只有需要它内部才有的昂贵状态（半成品 checkout、未提交改动、还在跑的进程）才恢复旧子代理。</li>
+  </ul>
+
+  <h2>五、Writing the reply：回复只有四句要求</h2>
+  <div class="prompt">Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run.</div>
+  <ul>
+    <li><strong>短陈述句</strong>，不用长破折号，不用冒号当连接词（与 unslop 规则 13/14 一致）。</li>
+    <li><strong>先说对用户有什么变化</strong>，再说别的。</li>
+    <li><strong>每个论断带证据，或标注</strong>：measured（测的）/ inferred（推的）/ guess（猜的）——把证据强度写在脸上。</li>
+    <li><strong>"Never hand the human a check you could run."</strong> 你能跑的检查就别丢给人去跑。</li>
+  </ul>
+
+  <h2>六、Harness 与 Playbooks：最后两段</h2>
+  <p><strong>Harness：</strong>pstack 为 Cursor 而写，但在别的 harness（Claude Code、Codex、Pi、OpenCode、Antigravity…）里，把 Cursor 术语按映射表替换：<code>Task</code>→各宿主的子代理工具；<code>AskQuestion</code>→各宿主的提问工具；<code>subagent_type: poteto-agent</code> 未注册时改起通用子代理、提示词以 "Read &lt;this file's absolute path&gt; in full..." 开头；模型设置在各宿主读到对应路径（<code>~/.claude/rules/pstack-models.md</code>、<code>~/.agents/pstack-models.md</code>）；转录本只读当前工作区的会话，<strong>绝不读别的项目</strong>。没有子代理工具就自己按顺序做委派步骤；<code>deslop</code>/<code>control-ui</code>/<code>control-cli</code> 缺失时用现有工具代替。</p>
+  <p><strong>Playbooks：</strong>"Match the task to a playbook and open its steps at playbooks/&lt;title&gt;.md, with the title in kebab case. <strong>Copy its steps into the todolist tool first.</strong>" 大型、跨切面、无人值守或没有剧本匹配 → <strong>figure-it-out</strong>。这就是第 2 课的全部机制在路由器里的入口。</p>
+
+  <h2>七、练习：这句话会触发哪条？</h2>
+  <p>把下面的用户消息或场景对到 Non-negotiables / Autonomy 的某一条。</p>
+  <div class="card">
+    <p><strong>1.</strong> 用户第一句话：<code>/poteto-mode add a --json flag. text output stays byte-identical. verify both.</code></p>
+    <details><summary>答案</summary><p>首条消息规则：先在回复里复述目标（加 <code>--json</code>）与最小改动（在保持文本输出字节一致的前提下加 JSON 输出），<strong>然后直接继续</strong>。同时会路由到 Feature playbook，写代码前先命名数据形状。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>2.</strong> 修复方案有两种错误处理风格，都说得通；继续讨论还是做点什么？</p>
+    <details><summary>答案</summary><p>两种都说得通 → "多种合理形状" → Feature playbook 要求<strong>强制走 arena</strong>（让 runner 呈现备选、跨模型裁判把关），不能用 Laziness Protocol 跳过。这是 Non-negotiables 里 "Bakeoff → arena" 与 Feature 步骤 4 的合流。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>3.</strong> 用户说："这个实验跑一下就知道哪个方案快，你来定。"</p>
+    <details><summary>答案</summary><p>"A fork you could settle by running something → prototype it per playbooks/prototype.md instead of asking." 直接做丢弃式原型按原型 playbook 回答，不问用户。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>4.</strong> agent 说："我已经把缓存优化好了，p95 从 41ms 降到 33ms。"</p>
+    <details><summary>答案</summary><p>触发 "A number you measured → benchmark-checklist"：先过七问（限制因素、调优、极限、错误、复现、端到端、计时区真干活），再允许写进 PR；同时按写作规则标注 measured/inferred/guess。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>5.</strong> 用户的请求是："把每个调用方从同步 store 迁移到新异步 store，行为完全一致。我离开一会儿，回来想信任它做对了。"</p>
+    <details><summary>答案</summary><p>大型、跨切面、无人值守 → 路由到 <code>/figure-it-out</code>（官方示例原话："i'm stepping away. migrate every caller... i want to trust it was done right when i'm back."）。同时触发 show-me-your-work（长/无人值守）与 never-block-on-the-human。</p></details>
+  </div>
+
+  <h2>八、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>路由器只放横切规矩与索引：Non-negotiables 是"触发→动作"，原则索引是"名字+何时用"，真规则都在叶文件与 playbook 里。</li>
+    <li>Autonomy 的边界：可逆直接做，不可逆四类必停；会话 override 词；No is an acceptable answer。</li>
+    <li>子代理：poteto-agent 先读全文、kickoff 先读 worker.md、后台+指针+按角色模型、新鲜子代理优先、主对话拥有全部产出。回复：短陈述、先说变化、证据带标签、别把你能跑的检查丢给人。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/SKILL.md">poteto-mode/SKILL.md</a> 全文（约 15 分钟），对照本课把 Non-negotiables 的 11 条与 Principles 的 24 条索引在原文里划出来。再读 <a href="../reference/0004-principles-24.html">24 原则卡片</a> 的开头"怎么用"即可。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>对某条触发拿不准（比如"这条算不算 irreversible"），把你遇到的场景发来，我帮你对到具体条目。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 4 课 · 土豆姐公开提示词心法</strong>：跳出仓库，读她在 X 上公开发布的提示词——"妄想目标 + empirical"、先复述、补词汇、"快速补丁有害"、给 AGENTS.md 做盲测消融——并把它们改写成你自己的提示词。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 3 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "一个子代理被主对话启动时，kickoff 第一行必须是什么？",
+    "options": [
+      "Read the README file and summarize it first.",
+      "Ask the operator what done means right now.",
+      "Read /worker.md before you do anything else.",
+      "List each skill you plan to apply in this work."
+    ],
+    "answer": 2,
+    "explain": "operator 的规则只住在 slash 加载的技能里，所以每个被派出 agent 的第一行都要求先读 worker.md（11 行工人守则）。<a href=\"https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/worker.md\">worker.md</a> 原文完整句：<code>Read &lt;path&gt;/worker.md before anything else.</code>"
+  },
+  {
+    "q": "按 Autonomy 一节，下面哪一类操作属于\"必须暂停\"的不可逆写？",
+    "options": [
+      "强制推送共享分支",
+      "给团队频道发进度消息",
+      "更新一个工单当前状态",
+      "启动一次评测任务"
+    ],
+    "answer": 0,
+    "explain": "Always pause 只列四类：force-push 共享分支、部署、删数据、给客户发消息。其余可逆工作（包括发团队消息、更新工单、启动 eval）直接做。 原文：Always pause for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages."
+  },
+  {
+    "q": "关于回复里点名原则，路由器规定的规则是：",
+    "options": [
+      "尽量多点名显得思考全面",
+      "只需要点名最流行的那几条",
+      "原则名字可以随意替换同义词",
+      "只能点名本次读过叶文件的原则"
+    ],
+    "answer": 3,
+    "explain": "\"Cite only principles whose leaf SKILL.md you read this session.\" 且要说清这条原则改变了哪个具体决定，否则就是套话。"
+  },
+  {
+    "q": "当提示词中的一个实验就能定下来的分叉出现时，路由器要求：",
+    "options": [
+      "先问用户希望选哪一个",
+      "做原型并按原型剧本回答",
+      "选最省事的那一个就行",
+      "停下来等待人工确认"
+    ],
+    "answer": 1,
+    "explain": "\"A fork you could settle by running something → prototype it per playbooks/prototype.md instead of asking.\" 实验能答的问题不丢给人。"
+  },
+  {
+    "q": "关于子代理，路由器的默认纪律不包括下面哪一条？",
+    "options": [
+      "把全部上下文内联进每次派发",
+      "默认用新鲜的子代理接手重试",
+      "主对话拥有每个子代理的产出",
+      "每个角色显式指定好模型"
+    ],
+    "answer": 0,
+    "explain": "默认是\"file pointers not inlined context\"——给文件指针而不是内联上下文（护住主上下文，对应 guard-the-context-window）。其余三条都是原文规则。"
+  },
+  {
+    "q": "路由器对回复写作的要求\"Never hand the human a check you could run\"意思是：",
+    "options": [
+      "绝不接受人类提出的检查",
+      "永远不要帮人运行检查",
+      "只把检查结果交给子代理",
+      "能自己跑的检查不要丢给人"
+    ],
+    "answer": 3,
+    "explain": "\"Never hand the human a check you could run.\" 对应写作规范里的：先说用户变化、论断带证据或标签（measured / inferred / guess）。"
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>术语表 · DeepSeek Harness 课程</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  dl.glossary dt { font-weight: 700; margin-top: 1.4rem; font-family: var(--sans); font-size: 1rem; }
+  dl.glossary dt .en { color: var(--muted); font-weight: 400; font-size: .85rem; margin-left: .4rem; }
+  dl.glossary dd { margin: .2rem 0 0 0; padding-left: 1rem; border-left: 2px solid var(--line); }
+  dl.glossary dd .src { font-size: .8rem; color: var(--muted); }
+  nav.toc { font-family: var(--sans); font-size: .88rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1.2rem; }
+  nav.toc a { text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 参考文档</span>
+  <h1>术语表</h1>
+  <p class="lede">课程中反复出现的核心术语，按概念层次排列。所有课程都会与本表的译名保持一致。来源均为官方文档（查看于 2026-12-01）。</p>
+
+  <nav class="toc">
+    <a href="#harness">Harness</a> ·
+    <a href="#plugin">插件</a> ·
+    <a href="#cordis">Cordis</a> ·
+    <a href="#service">Service</a> ·
+    <a href="#ctx-key">ctx 键</a> ·
+    <a href="#inject">inject</a> ·
+    <a href="#event">事件</a> ·
+    <a href="#dispatch">派发模式</a> ·
+    <a href="#effect">可逆效果</a> ·
+    <a href="#profile">Profile</a> ·
+    <a href="#bundle">Bundle</a> ·
+    <a href="#patch">Patch</a> ·
+    <a href="#seam">能力接缝</a> ·
+    <a href="#session">会话日志</a> ·
+    <a href="#turn-step">Turn 与 Step</a> ·
+    <a href="#agent">Agent</a> ·
+    <a href="#tool-registry">工具注册表</a> ·
+    <a href="#adapter">模型适配器</a> ·
+    <a href="#hmr">HMR</a>
+  </nav>
+
+  <dl class="glossary">
+    <dt id="harness">Agent Harness<span class="en">智能体框架</span></dt>
+    <dd>模型之外、让模型能真正干活的一切：工具执行、上下文管理、权限审批、会话持久化、多步循环驱动。模型是大脑，harness 是身体。<span class="src">参见 <a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md">架构文档</a></span></dd>
+
+    <dt id="plugin">插件<span class="en">Plugin</span></dt>
+    <dd>dsh 中唯一的扩展与组成单位：实现了 Cordis <a href="#service">Service</a> 约定的对象。模型适配器、工具注册表、会话日志、agent 循环本身都是插件。口号"万物皆插件"即源于此。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md">架构文档 · Cordis 一节</a></span></dd>
+
+    <dt id="cordis">Cordis<span class="en">柯帝斯</span></dt>
+    <dd>dsh 底层的插件框架（源自 <a href="https://github.com/cordiverse/cordis">cordiverse/cordis</a>，已 vendor 进仓库），负责插件挂载、服务注入、事件派发与生命周期。设计论文：<a href="https://arxiv.org/abs/2608.25512">A Programming Paradigm for Spatiotemporal Composability</a>。</dd>
+
+    <dt id="service">Service<span class="en">服务</span></dt>
+    <dd>Cordis 的基本构件：一个插件可以是有 <code>inject</code> / <code>apply(ctx)</code> 字段的函数，也可以是 <code>Service</code> 子类，其生命周期由 Cordis 挂载进当前上下文。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis Primer</a></span></dd>
+
+    <dt id="ctx-key">ctx 键<span class="en">ctx key</span></dt>
+    <dd>服务在上下文中的稳定地址，如 <code>ctx.tools</code>、<code>ctx.llm</code>、<code>ctx.sessions</code>。其他插件按键寻址，而不是 import 具体实现——这是"换一个实现、换整个产品"的基础。</dd>
+
+    <dt id="inject">inject<span class="en">声明式依赖</span></dt>
+    <dd>插件声明自己需要的服务名，Cordis 等这些服务存在后再挂载它。加载顺序由"服务需求"表达，而非手工启动时序。<span class="src">Cordis Primer</span></dd>
+
+    <dt id="event">事件<span class="en">Event</span></dt>
+    <dd>服务间通信机制。服务通过 TypeScript 声明合并（declaration merging）声明事件名，然后按模式派发。dsh 事件分三域：会话事件（持久事实）、agent/*（在途工作）、能力事件（策略与适配器）。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#events">架构文档 · Events</a></span></dd>
+
+    <dt id="dispatch">派发模式<span class="en">dispatch mode</span></dt>
+    <dd>五种：<code>emit</code>（通知不等待）、<code>waterfall</code>（不等待但有返回值，绕圈式中间件）、<code>parallel</code>（并行等待）、<code>serial</code>（按序等待）、<code>bail</code>（直到有人喊停）。模式是事件公开契约的一部分。<span class="src">Cordis Primer</span></dd>
+
+    <dt id="effect">可逆效果<span class="en">reversible effect</span></dt>
+    <dd>插件注册的东西（提示词段、工具 schema、适配器、监听器）都通过 <code>ctx.effect()</code> 或 <code>ctx.on()</code> 安装，并附带清理函数（disposer）；插件卸载/热重载时按注册逆序回退。<span class="src">Cordis Primer</span></dd>
+
+    <dt id="profile">Profile<span class="en">组合档案</span></dt>
+    <dd>一份命名的插件组合配置，存放于 Harness home：列出叠加的 bundle 顺序、树外插件、用户自己的 <code>cordis.patch.yml</code>。内置模板：<code>web</code> / <code>headless</code> / <code>sdk</code> / <code>sdk-minimal</code> / <code>acp</code>。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#profiles-and-bundles">架构文档 · Profiles and bundles</a></span></dd>
+
+    <dt id="bundle">Bundle<span class="en">插件包</span></dt>
+    <dd>Cordis 配置行及其挂载代码的分发格式。bundle 在自己 package.json 的 <code>dsh.bundle</code> 字段声明自己的 patch 文件。<code>dsh-base</code> 是多数 profile 的公共第一层。</dd>
+
+    <dt id="patch">Patch<span class="en">配置补丁</span></dt>
+    <dd>按行 id 替换某行完整配置、或插入新行的机制。分层依次生效：profile 的有序 bundle → 其 cordis.patch.yml → home patch → <code>--patch</code> 覆盖。任何 <code>dsh --profile web --dump-config</code> 打印出来的行都可以被你自己的 patch 替换。</dd>
+
+    <dt id="seam">能力接缝<span class="en">capability seam</span></dt>
+    <dd>可替换的能力位，由三角角色构成：Service Definition（声明接口）+ Service Provider（实现）+ Consumer（消费者，常是模型可见工具）。只占一个角色不算接缝。换一个 provider 就能换掉整个产品的行为（如把文件系统指到远程沙箱，Bash/PTY/LSP 跟着搬家）。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#capability-seams">架构文档 · Capability seams</a></span></dd>
+
+    <dt id="session">会话日志<span class="en">session log</span></dt>
+    <dd>append-only 的 <code>SessionEvent</code> 日志，是模型可见上下文的唯一来源："模型可见 = 已入日志"。持久化、fork、恢复、转写、遥测都从它派生。挂在 <code>ctx.sessions</code>。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#session-log">架构文档 · Session log</a></span></dd>
+
+    <dt id="turn-step">Turn 与 Step<span class="en">回合与步</span></dt>
+    <dd><b>Step</b> = 一次模型请求加上它调用的工具；<b>Turn</b> = 零或多个 step 构成的一个完整回合（<code>turn/start</code> 到 <code>turn/end</code>）。<span class="src"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#turn-flow">架构文档 · Turn flow</a></span></dd>
+
+    <dt id="agent">Agent<span class="en">智能体</span></dt>
+    <dd>带自己作用域注册（<code>agent.ctx</code>）的会话工作者，由接口与 live 注册表（<code>ctx.agents</code>）定义，默认实现是 agent-loop（<code>ctx.agentLoop</code>）。子代理、团队协作都建立在它之上。</dd>
+
+    <dt id="tool-registry">工具注册表<span class="en">tool registry</span></dt>
+    <dd>带作用域的工具注册与守卫执行管线，挂在 <code>ctx.tools</code>。工具 schema 会自动加入提示词组装；执行经过 <code>tools/pre-execute → execute → post-execute</code> 瀑布事件。</dd>
+
+    <dt id="adapter">模型适配器<span class="en">model adapter</span></dt>
+    <dd>把统一的"消息与流词汇表"翻译到具体模型厂商协议的插件，注册在 <code>ctx.llm</code> 上。加一家模型厂商 = 注册一个适配器，不改循环代码。</dd>
+
+    <dt id="hmr">HMR<span class="en">热模块替换</span></dt>
+    <dd>配置与插件的 Watch &amp; Reload 机制（<code>dsh-hmr</code>）。base 默认启用"仅配置"级 HMR；headless/SDK/ACP 关闭，<code>sdk-minimal</code> 不含。因为注册皆可逆效果，重载时旧插件按逆序回退、新插件挂载。</dd>
+  </dl>
+
+  <footer class="lesson-nav">
+    <span>DeepSeek Harness 课程 · 参考文档</span>
+    <a href="../lessons/0001-what-is-an-agent-harness.html">← 返回第 1 课</a>
+  </footer>
+</main>
+</body>
+</html>

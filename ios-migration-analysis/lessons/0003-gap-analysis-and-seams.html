@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0003 · 差距分析与接缝识别：在哪里下刀</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0002-inventory-map-hotspots.html">上一课</a></span>
+  <span>第 3 课 / 8</span>
+</header>
+
+<h1>差距分析与接缝识别：在哪里下刀</h1>
+<p class="subtitle">把现状地图叠到目标架构上。差的每一格，都要落到一个可执行的接缝上。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">第 2 课的盘点回答了"站在哪"。本课产出三份交付物的中间环节——<strong>差距分析</strong>，并引入全课程最核心的技术概念<strong>接缝（seam）</strong>。找到接缝，迁移才从"愿望"变成"工程"。课末作业：为你的项目写目标架构一页纸 + 圈出前三个接缝。</p>
+</div>
+
+<h2><span class="secno">§1</span>目标架构一页纸</h2>
+
+<p>差距分析需要一条"终点线"，但终点线不是百科全书——是<strong>一页纸</strong>，说清三件事：</p>
+
+<table>
+  <tr><th>要写什么</th><th>例子（UIKit+MVC 巨石 → 目标态）</th><th>判据</th></tr>
+  <tr><td>框架选择</td><td>SwiftUI 为默认，UIKit 作逃生舱（复杂手势/相机页保留）</td><td>有边界，不是"全换"</td></tr>
+  <tr><td>架构模式</td><td>MVVM + 组合式导航（或 TCA）</td><td>一个名字，加一段为什么</td></tr>
+  <tr><td>模块结构</td><td>混合式：核心层 SPM 本地包 + 功能层暂留主 target</td><td>依赖方向一句话讲得清</td></tr>
+</table>
+
+<p>Wealthfront 模块化时评估了垂直切片、水平分层、混合式三条路线才拍板<sup><a href="#f4">[4]</a></sup>——目标架构的<strong>选型过程本身就是分析</strong>，一页纸是结论，评估记录放附录。</p>
+
+<div class="sidenote">
+  <span class="sn-label">动机陷阱自查</span>
+  Legacy Displacement 的作者们把常见动机分了类：降低变更成本、改进业务流程、退役旧系统、迫近的外部冲击——以及"新技术本身"。最后一类<strong>不构成理由</strong>："只为了新而新，很少是任何组织的真实目标"<sup><a href="#f2">[2]</a></sup>。你的一页纸必须能回答"迁了之后哪个数字变好"。
+</div>
+
+<h2><span class="secno">§2</span>差距矩阵：逐格判词</h2>
+
+<p>拿第 2 课现状地图的行，对着目标架构的列，逐格给三种判词之一：</p>
+
+<div class="cards3">
+  <div class="card">
+    <h4>已达标</h4>
+    <p>现状已符合目标态——直接跳过。例：网络层已是协议化 repository。</p>
+  </div>
+  <div class="card">
+    <h4>可原地改造</h4>
+    <p>结构对、实现在旧栈——保留接口换内脏。例：ViewModel 逻辑不变，View 换 SwiftUI。</p>
+  </div>
+  <div class="card">
+    <h4>必须迁移</h4>
+    <p>目标态里没有它的位置。例：Massive VC、 storyboard 导航、集中式网络模型模块。</p>
+  </div>
+</div>
+
+<p>矩阵的价值不是表格本身，而是<strong>"必须迁移"格子连成的轮廓</strong>——那就是工作量分布图。轮廓加上第 2 课的热区数据，你就同时知道"哪里要动"和"哪里最痛"。</p>
+
+<h2><span class="secno">§3</span>接缝：本课程最核心的概念</h2>
+
+<p>Feathers 的定义（Fowler 引为经典）：</p>
+
+<blockquote>
+  "接缝是一个<strong>无需修改此处代码</strong>就能改变程序行为的位置。"
+  <span class="who">— Michael Feathers，《修改代码的艺术》；转引自 Fowler <a href="https://martinfowler.com/bliki/LegacySeam.html">Legacy Seam</a>（2024）</span>
+</blockquote>
+
+<p>每个接缝附带一个<strong>启用点（enabling point）</strong>："决定使用哪种行为的地方"<sup><a href="#f1">[1]</a></sup>。判断一个接缝好不好用，就看启用点在哪、切过去要动几行代码。</p>
+
+<p>Fowler 列了接缝的三大用途，层层递进：</p>
+<ol>
+  <li><strong>可测</strong>：注入桩替身，让旧代码进入测试网（Feathers 的原始场景）；</li>
+  <li><strong>可观测</strong>：插入探针，测量调用频率与结果（喂你的度量门禁）；</li>
+  <li><strong>可迁移</strong>：把行为从旧系统<strong>改道</strong>到新实现——Fowler 的原话："这大概是接缝最有价值的用途。有效的 legacy 替换，正是建立在往旧系统里引入接缝、并借它们逐步把行为搬走之上。"<sup><a href="#f1">[1]</a></sup></li>
+</ol>
+
+<h3>技术接缝 × 业务接缝</h3>
+
+<p>Legacy Displacement 的中间件替换案例里两者同台<sup><a href="#f2">[2]</a></sup>：<strong>技术接缝</strong>是消息队列上的事件路由器（Event Interception 模式，一次零行为变化的重构）；<strong>业务接缝</strong>是按产品类型分流的灰度规则（先迁一个品类，逐步放量）。iOS 迁移里对应：技术接缝决定"哪里能切"，业务接缝决定"切开后先给谁用"。</p>
+
+<h3>iOS 高价值接缝速查</h3>
+
+<table>
+  <tr><th>接缝</th><th>位置</th><th>Swift 机制</th><th>启用点</th></tr>
+  <tr><td>UI 边界</td><td>UIKit 栈 ↔ SwiftUI 内容</td><td><code>UIHostingController</code> / <code>UIViewRepresentable</code></td><td>导航装配处</td></tr>
+  <tr><td>表现逻辑边界</td><td>View ↔ 逻辑</td><td>抽 ViewModel/Intent + 构造注入</td><td>容器/工厂</td></tr>
+  <tr><td>数据边界</td><td>UI ↔ 数据源</td><td>Repository 协议 + 领域模型</td><td>DI 组合根</td></tr>
+  <tr><td>导航边界</td><td>页面 ↔ 页面</td><td>Coordinator / Router</td><td>路由表</td></tr>
+  <tr><td>模块边界</td><td>模块 ↔ 模块</td><td>协议 + 适配层（依赖倒置断环）</td><td>组合根</td></tr>
+  <tr><td>发布边界</td><td>新实现 ↔ 旧实现</td><td>特性开关（feature flag）</td><td>远程配置</td></tr>
+</table>
+
+<p>一个数据边界接缝的最小样子：</p>
+
+<pre><code>// 协议在调用侧，实现在数据侧，启用点在 DI 组合根
+protocol OrderRepository {
+    func fetchOrders() async throws -&gt; [Order]  // 领域模型，不带 UIKit 类型
+}
+final class LegacyOrderRepository: OrderRepository {
+    // 包装既有网络层/单例 —— 行为保持，只加一层皮
+}
+
+// 组合根（启用点）：切到新实现只改这一行
+container.register(OrderRepository.self) { LegacyOrderRepository() }</code></pre>
+
+<div class="sidenote">
+  <span class="sn-label">Fowler 的提醒</span>
+  接缝机制的选择强依赖于语言与工程习惯（他给的示例从函数参数、服务定位器到模块变量各不相同）；在磨合多年的遗留系统里，"一个团队花几个月搞清怎么引入接缝"并不罕见<sup><a href="#f1">[1]</a></sup>。所以接缝识别要在分析阶段完成，而不是迁移开工后现想。
+</div>
+
+<h2><span class="secno">§4</span>行为保持：接缝工程的第一纪律</h2>
+
+<p>Legacy Displacement 案例里有个细节值得放大：团队往消息管道里插入路由器时，刻意把它做成<strong>一次没有任何可观测行为变化的重构</strong>——消息原样搬进新队列，旧行为分毫未动。之后才逐条业务放量<sup><a href="#f2">[2]</a></sup>。</p>
+
+<p>这就是接缝工程的纪律：<strong>一次只改动一个架构维度，且切缝本身零行为变化</strong>。对照 Massive VC 迁 MVVM+SwiftUI 的两种做法：</p>
+
+<table>
+  <tr><th></th><th>两步走（纪律）</th><th>一步到位（赌博）</th></tr>
+  <tr><td>第一步</td><td>抽 ViewModel，UI 仍是 UIKit——纯重构，特征测试护航</td><td>直接重写为 SwiftUI + MVVM</td></tr>
+  <tr><td>第二步</td><td>View 换 SwiftUI，ViewModel 一行不动</td><td>—</td></tr>
+  <tr><td>出了 bug</td><td>维度唯一，秒定位是重构还是换框造成</td><td>两个维度混在一起，排查成本翻倍</td></tr>
+</table>
+
+<p>这个原则也是 Feathers 整本书的骨架：先建安全网（特征测试），再做行为保持的结构改动，最后才允许行为变化。对应到你的路线图：<strong>每张切片卡上应能写出"本次改哪个维度、保持什么不变"</strong>。</p>
+
+<h2><span class="secno">§5</span>切片：接缝切出来的交付单元</h2>
+
+<p>接缝是刀口，<strong>切片（slice）</strong>是切下来的块。定义：一个端到端可交付的功能单元——页面 + 表现逻辑 + 数据访问 + 测试 + 埋点，一个发布能上、一个开关能回滚。三种常见切法的高下：</p>
+
+<table>
+  <tr><th>切法</th><th>例子</th><th>评价</th></tr>
+  <tr><td>按功能切片 ✓</td><td>"设置页"整体过桥</td><td>独立验收、独立回滚、双栈共存期最短</td></tr>
+  <tr><td>按层切片 ✗</td><td>"全部列表视图一次迁完"</td><td>把 14 个不相关的变更捆在一个风险包里</td></tr>
+  <tr><td>按模块切片 △</td><td>"整个 Profile 模块迁完"</td><td>模块化迁移时可用，但必须能拆成功能切片分期交付</td></tr>
+</table>
+
+<p>Airbnb 的三阶段就是切片思想的组件级应用：先迁<strong>叶子组件</strong>（设计系统按钮、卡片），再整页，最后导航<sup><a href="#f3">[3]</a></sup>。叶子优先的深意：用低风险切片<strong>把桥、开关、CI 门禁这条基础设施先跑通</strong>，热区切片上路时路面已经铺好。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 下刀判断</header>
+  <div class="body">
+    <p>五张卡，全部围绕同一句话：<strong>在哪下刀、怎么下、先给谁</strong>。背景延续：12 万行 UIKit+MVC → SwiftUI+MVVM+模块化。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§6</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">产出差距分析的前半段（约 45 分钟）</div>
+  <ol>
+    <li><strong>目标架构一页纸</strong>：框架边界 / 架构模式 / 模块结构各一段，附"迁了之后哪个数字变好"一句话</li>
+    <li><strong>圈三个接缝</strong>：从第 2 课的盘点数据里，各选一个 UI 边界、数据边界、导航边界的接缝候选，写出它的<strong>启用点</strong>在哪（哪行代码/哪个配置决定走新还是走旧）</li>
+    <li><strong>定第一个切片</strong>：一个叶子功能，要求能顺路跑通 UIHostingController 桥 + 特性开关 + 回滚预案</li>
+  </ol>
+  <p style="margin:0">贴回对话，我帮你审——重点是启用点是否真的"一行切换"。这三样东西加上第 2 课的盘点，你的差距分析已完成 70%。</p>
+</div>
+
+<h2><span class="secno">§7</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：Martin Fowler，<a href="https://martinfowler.com/bliki/LegacySeam.html"><em>Legacy Seam</em></a>（2024，12 分钟）——接缝、启用点、三大用途，本课 §3 的全部依据。</li>
+    <li>Cartwright / Horn / Lewis，<a href="https://martinfowler.com/articles/patterns-legacy-displacement/"><em>Patterns of Legacy Displacement</em></a>（2024，40 分钟）——重点读中间件替换案例：技术接缝 + 业务接缝的配合，与 Feature Parity 陷阱。</li>
+    <li>Michael Feathers，<a href="http://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf">《修改代码的艺术》免费样章</a>（seam 一章）——接缝类型的完整分类学。</li>
+  </ol>
+  <p style="margin-bottom:0">配套模式页（各 5 分钟）：<a href="https://martinfowler.com/bliki/BranchByAbstraction.html">Branch by Abstraction</a> · <a href="https://martinfowler.com/articles/patterns-legacy-displacement/event-interception.html">Event Interception</a> · <a href="https://martinfowler.com/articles/patterns-legacy-displacement/feature-parity.html">Feature Parity（陷阱）</a></p>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 4 课《迁移策略与路线图：排序、里程碑与风险登记册》——把切片排成队：排序原则、可观测里程碑、风险条目怎么写、何时必须踩刹车。<br>
+  <a href="0004-strategy-roadmap-risk.html">进入第 4 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">接缝候选拿不准（尤其启用点找不到"一行切换"的位置）？目标架构一页纸写不出"哪个数字变好"？把具体页面/模块名带进对话，我们一起现场解剖。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Martin Fowler. <a href="https://martinfowler.com/bliki/LegacySeam.html">Legacy Seam</a>. martinfowler.com, 2024.</li>
+    <li id="f2">Ian Cartwright, Rob Horn, James Lewis. <a href="https://martinfowler.com/articles/patterns-legacy-displacement/">Patterns of Legacy Displacement</a>. martinfowler.com, 2024.</li>
+    <li id="f3">Bryn Bodayle. <a href="https://medium.com/airbnb-engineering/unlocking-swiftui-at-airbnb-ea58f50cde49">Unlocking SwiftUI at Airbnb</a>. Airbnb Engineering, 2023.</li>
+    <li id="f4">Matthew Bommer. <a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">XcodeGen and the quest to modularize the Wealthfront iOS app</a>. Wealthfront Engineering, 2026.</li>
+    <li>Michael C. Feathers. <em>Working Effectively with Legacy Code</em>. Prentice Hall, 2004.（<a href="http://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf">样章 PDF</a>）</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 盘点命令见 <a href="../reference/0002-inventory-commands.html">命令手册</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。判断依据都在正文里——但真实项目里没有人提醒你翻哪一节。",
+  cards: [
+    {
+      title: "第一刀切哪",
+      context: "切片候选清单：① 支付页（热区 Top1，4800 行，覆盖率 12%）② 设置页（1200 行，低变更，叶子依赖，覆盖率 55%）③ LegacyCore（3.1 万行冷冻区）④ 搜索结果页（热区 Top3，正在被产品重点迭代）。",
+      options: [
+        { label: "设置页首发，顺路铺基础设施", verdict: "good",
+          why: "首切片的双重使命：<strong>练手 + 铺路</strong>。设置页叶子低风险，且正好把 UIHostingController 桥、特性开关、回滚预案、CI 门禁这条流水线全部跑通——等支付页上路时，路面已铺好。AWS 指南'选好起点给团队信心'，Airbnb 叶子组件先行，同理。" },
+        { label: "支付页首发，最大痛点先解决", verdict: "bad",
+          why: "热区直觉正确、时机错误：12% 覆盖 + 全库最复杂 + 基础设施未验证。首切片失败会消耗项目全部政治资本——绞杀者模式最大的死因就是第一个切片翻车。" },
+        { label: "搜索页首发，产品正在迭代", verdict: "ok",
+          why: "有真实的双栈共存动机（正在热的页面最该早迁），但作为<strong>第一刀</strong>风险偏高。合理位置：第二批，在设置页验证过流水线之后。" }
+      ],
+      source: { label: "AWS：起点选择与团队信心", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html" }
+    },
+    {
+      title: "Massive VC 的两步走",
+      context: "OrderHistoryVC：3200 行，网络调用、状态机、导航、埋点全在体内。目标：MVVM + SwiftUI。团队两派意见吵起来了。",
+      options: [
+        { label: "先抽 ViewModel（行为保持），再换 View", verdict: "good",
+          why: "一次只动一个维度（§4）。第一步是纯重构：逻辑进 ViewModel，UIKit 视图继续用，特征测试护航——上线后行为零变化。第二步 View 换 SwiftUI，ViewModel 不动。出问题时代度唯一，秒定位。这正是 Branch by Abstraction 在页面级的形态。" },
+        { label: "直接重写为 SwiftUI + MVVM", verdict: "bad",
+          why: "两个维度（架构模式 + UI 框架）一次换掉：出了 bug 无法区分是 ViewModel 抽错了还是 SwiftUI 语义理解错了；且旧 VC 的隐性行为没有特征测试锁定，重写=直接丢弃。排查成本与风险同时翻倍。" },
+        { label: "先把 3200 行机械拆成多个文件", verdict: "ok",
+          why: "机械拆分能缓解阅读压力，也常是抽取 ViewModel 的前置动作；但它本身不产生接缝——文件数量不是边界。拆完仍要回答'逻辑和视图在哪里断开'。" }
+      ],
+      source: { label: "Fowler：Branch by Abstraction", url: "https://martinfowler.com/bliki/BranchByAbstraction.html" }
+    },
+    {
+      title: "切片切好了，先给谁用",
+      context: "新搜索结果页（SwiftUI 版）开发完成，特性开关已接好。QA 问：上线策略呢？",
+      options: [
+        { label: "灰度放量：内部 → 1% → 10% → 全量", verdict: "good",
+          why: "业务接缝的标准用法（Legacy Displacement 的 Segment by Product / Canary Release 模式）：先内部狗粮，再按用户百分比放量，每档观察崩溃率与性能指标（度量门禁），达标才加档。<strong>回滚 = 关开关</strong>，秒级。" },
+        { label: "直接全量，反正有开关能回滚", verdict: "bad",
+          why: "把'能回滚'当成'敢全量'是拿用户当测试。新 SwiftUI 页面的首屏性能、滚动卡顿、内存只有在真实流量下才暴露——Airbnb 为此专门跑了多轮性能实验才敢铺开。" },
+        { label: "只给内部用，等下个大版本再放量", verdict: "ok",
+          why: "保守可接受，但'等大版本'可能等来的是新需求堆积在旧页面上、切片腐烂。给出明确的放量判据和时间盒，避免'内部用'变成永久状态。" }
+      ],
+      source: { label: "Legacy Displacement：Canary Release / 按段放量案例", url: "https://martinfowler.com/articles/patterns-legacy-displacement/" }
+    },
+    {
+      title: "被 UIKit 污染的数据边界",
+      context: "想抽数据接缝时发现：Repository 返回的模型里混着 UIImage、UIColor，甚至直接暴露 URLSession 回调。UI 与数据已双向污染。",
+      options: [
+        { label: "边界处引入领域模型 + 映射层", verdict: "good",
+          why: "接缝要求两侧互不渗透：协议返回<strong>中立类型</strong>（领域模型），旧实现内部做映射。改造成本在 Legacy*Repository 的适配器里，一次付清。此后 View 换 SwiftUI、数据层换实现，两侧独立演进——接缝才成立。" },
+        { label: "跳过数据层，只迁 UI，模型以后再说", verdict: "bad",
+          why: "UIImage 进了 SwiftUI 就得靠 Image(uiImage:) 硬桥，每迁一页桥债多一层；'以后再说'的模型债在模块化阶段会变成断头路——领域模型是模块边界的地基。" },
+        { label: "全库模型一次性重造", verdict: "bad",
+          why: "'一次性 X'就是大爆炸的马甲。模型重造应该跟着切片走：迁哪个功能，就把那个功能的模型中立化——和特征测试'迁哪补哪'同一个纪律。" }
+      ],
+      source: { label: "课程 §3：接缝机制与启用点", url: "https://martinfowler.com/bliki/LegacySeam.html" }
+    },
+    {
+      title: "对等性陷阱",
+      context: "产品经理验收新设置页时说：'必须和旧版 100% 等价，包括那个已知的旋转动画 bug—— QA 的回归清单是按旧行为写的。'",
+      options: [
+        { label: "逐项谈判：行为对等，已知 bug 逐个决策", verdict: "good",
+          why: "Feature Parity 是 Legacy Displacement 点名的陷阱模式：'承诺给业务一模一样的东西'最终导向大爆炸切换。正确姿势：特征测试锁<strong>实际行为</strong>（含 bug）作为基线，但每个已知 bug 是一个显式决策点——修复、保留还是移除，产品签字。基线 ≠ 目标。" },
+        { label: "答应 100% 等价，连 bug 一起复刻", verdict: "bad",
+          why: "Fowler 在 Strangler Fig 里写得很直白：旧行为里'相当一部分根本没人要'，原样再造是浪费。且'100% 等价'没有验收终点——每个细节差异都能成为延期理由。" },
+        { label: "忽略旧版，按新设计规范直接重做", verdict: "bad",
+          why: "走向另一个极端：旧行为里同样藏着没人记得的隐性需求（边界条件、降级逻辑）。没有特征测试基线就重做，丢掉的和修掉的一样多。" }
+      ],
+      source: { label: "Legacy Displacement：Feature Parity 陷阱", url: "https://martinfowler.com/articles/patterns-legacy-displacement/feature-parity.html" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。概念是否真的立住了，测一下才知道。",
+  questions: [
+    {
+      q: "接缝（seam）的严格定义是什么？",
+      options: [
+        "模块之间显式声明的依赖边",
+        "不改此处而改变行为的切点",
+        "服务定位器模式里的注入口",
+        "单元测试里桩对象的构造点"
+      ],
+      answer: 1,
+      why: "Feathers 定义（Fowler 转引）：<strong>无需修改此处代码即可改变行为的位置</strong>。B 之外三个都是接缝的某种<strong>实现机制或产物</strong>，不是定义本身——机制因语言而异，定义不变（§3）。"
+    },
+    {
+      q: "迁移切片（slice）的正确定义是什么？",
+      options: [
+        "按技术层批量推进的文件组",
+        "一个模块的全部源代码集合",
+        "端到端交付的一个功能单元",
+        "一个迭代内能完成的工作量"
+      ],
+      answer: 2,
+      why: "切片 = <strong>端到端的功能单元</strong>：页面+逻辑+数据+测试+埋点，一个发布能上、一个开关能回滚（§5）。按层切把不相关变更捆成一个风险包；工作量是排期属性，不是结构定义。"
+    },
+    {
+      q: "先抽 ViewModel 再换 SwiftUI，依据的原则是？",
+      options: [
+        "让新架构代码尽快占比过半",
+        "减少目标框架视图的总数量",
+        "缩短共存期过渡架构的寿命",
+        "一次只改动一个架构的维度"
+      ],
+      answer: 3,
+      why: "<strong>行为保持 + 单维变更</strong>（§4）：抽 ViewModel 是零行为变化的重构，换 View 才是框架迁移。两个维度分开走，出问题才能秒定位。其余三个都是结果性指标，不是原则。"
+    },
+    {
+      q: "UIHostingController 在迁移分析中的定位是？",
+      options: [
+        "共存期过渡架构的桥",
+        "目标架构的核心组成",
+        "新框架的性能优化器",
+        "旧代码的兼容性垫片"
+      ],
+      answer: 0,
+      why: "它是<strong>过渡架构</strong>的经典件：只为共存期服务，迁移完成后理论上可退役（§3 iOS 接缝表；方法地图阶段 4）。'垫片'方向反了——它承载的是新内容，不是包旧内容。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

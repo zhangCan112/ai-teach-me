@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-type="document" data-radius="soft">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>业务旅程台账 · 页面级迁移现状地图 v0.1（示例数据版）</title>
+<style>
+/* ============ 设计系统（与 host-app-migration-report-v0.1.html 同一套令牌） ============ */
+:root {
+  --paper: #fcfcfa; --panel: #ffffff;
+  --ink: #16181d; --ink-2: #4a5058; --ink-3: #878d95;
+  --line: #e7e4dd; --line-2: #d6d2c9;
+  --accent: #0c6b58; --accent-ink: #0a4f41; --accent-soft: #e9f2ee; --accent-line: #b9d8cf;
+  --good: #177245; --good-bg: #e9f4ec;
+  --warn: #96590a; --warn-bg: #fbf1dc;
+  --bad: #b3362a;  --bad-bg: #fbeae7;
+  --info: #1f5f8b; --info-bg: #e8f1f7;
+  --cover-bg: #171b21; --cover-ink: #f2f3f4; --cover-mut: #9aa1ab;
+  --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  --r-sm: 8px; --r-md: 12px;
+  --ease: cubic-bezier(.2,.8,.2,1); --dur: 160ms;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.72; -webkit-font-smoothing: antialiased; }
+.n, .num, td, th { font-variant-numeric: tabular-nums; }
+
+/* ---------- 封面 ---------- */
+.cover { background: var(--cover-bg); color: var(--cover-ink); padding: var(--s8) var(--s5) var(--s7); }
+.cover .in { max-width: 60rem; margin: 0 auto; }
+.cover .kicker { font-size: 12px; font-weight: 600; letter-spacing: .14em; color: #6fbfa9; text-transform: uppercase; margin: 0 0 var(--s4); }
+.cover h1 { font-size: clamp(26px, 1.4vw + 22px, 36px); line-height: 1.3; font-weight: 650; letter-spacing: -.015em; margin: 0 0 var(--s4); max-width: 34em; }
+.cover .thesis { font-size: 16px; line-height: 1.75; color: #d7dbdf; max-width: 44em; margin: 0 0 var(--s6); }
+.cover .thesis b { color: #fff; }
+.cover .meta { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: 12.5px; color: var(--cover-mut); border-top: 1px solid #2b313a; padding-top: var(--s4); }
+.badge { display: inline-block; font-size: 11.5px; font-weight: 650; color: var(--warn); background: var(--warn-bg); border: 1px solid #e8d5ac; border-radius: 999px; padding: 1px 10px; }
+.cover .badge { color: #f2cf8a; background: #3a3223; border-color: #5c4e33; }
+
+/* ---------- 粘性章节导航 ---------- */
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(252,252,250,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.nav .in { max-width: 60rem; margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: 10px var(--s5); }
+.nav .t { font-size: 12.5px; font-weight: 650; color: var(--ink-2); white-space: nowrap; }
+.nav ul { display: flex; gap: var(--s4); margin: 0; padding: 0; list-style: none; font-size: 12.5px; overflow-x: auto; }
+.nav a { color: var(--ink-3); text-decoration: none; white-space: nowrap; padding-bottom: 2px; border-bottom: 1px solid transparent; transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.nav a:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ---------- 版心与章节 ---------- */
+main { max-width: 60rem; margin: 0 auto; padding: 0 var(--s5) var(--s8); }
+section.sec { padding-top: var(--s7); }
+.sechead { display: flex; align-items: flex-start; gap: var(--s4); border-top: 2px solid var(--ink); padding-top: var(--s4); margin-bottom: var(--s5); }
+.sechead .no { font-size: 13px; font-weight: 650; color: var(--accent); letter-spacing: .08em; padding-top: 5px; }
+.sechead h2 { font-size: 24px; line-height: 1.3; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+.sechead .lede { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); }
+h3 { font-size: 16px; font-weight: 650; margin: var(--s6) 0 var(--s2); }
+h3 .idx { color: var(--ink-3); font-weight: 500; margin-right: .4em; font-size: 14px; }
+h3 + p.tblcap, p.tblcap { font-size: 13px; color: var(--ink-2); margin: 0 0 var(--s2); }
+p.tblcap b { color: var(--ink); }
+p { margin: 0 0 var(--s4); }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: .86em; background: #f0eee8; border: 1px solid var(--line); border-radius: 4px; padding: .5px 5px; }
+
+/* ---------- 组件：面板 / 判读 / KPI / 条形 ---------- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s4) var(--s5); margin: 0 0 var(--s4); }
+.panel .pt { font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: var(--s2); }
+.aside { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: var(--s2); margin: var(--s3) 0 var(--s4); }
+.aside b { color: var(--accent-ink); }
+.verdict { border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: var(--r-md); padding: var(--s5); margin: 0 0 var(--s5); }
+.verdict .vt { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: var(--s2); }
+.verdict p { margin: 0; font-size: 16px; line-height: 1.75; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--s3); margin: 0 0 var(--s5); }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--r-sm); padding: var(--s4); }
+.kpi .num { font-size: clamp(28px, .95vw + 24px, 36px); font-weight: 700; letter-spacing: -.02em; color: var(--accent-ink); line-height: 1.15; }
+.kpi .num small { font-size: 14px; font-weight: 500; color: var(--ink-3); margin-left: 2px; letter-spacing: 0; }
+.kpi .label { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin: var(--s2) 0 2px; }
+.kpi .sub { font-size: 12px; line-height: 1.55; color: var(--ink-3); }
+.bar-row { display: grid; grid-template-columns: 11rem 1fr 9rem; gap: var(--s3); align-items: center; font-size: 13px; margin: 6px 0; }
+.bar-track { background: #efede7; border-radius: 4px; height: 14px; overflow: hidden; }
+.bar-fill { background: var(--accent); height: 100%; border-radius: 4px 0 0 4px; }
+.bar-fill.b-warn { background: var(--warn); } .bar-fill.b-info { background: var(--info); } .bar-fill.b-mut { background: #a6a39a; }
+.bar-val { color: var(--ink-3); text-align: right; }
+
+/* ---------- 状态堆叠条 ---------- */
+.stack { display: flex; height: 18px; border-radius: 5px; overflow: hidden; border: 1px solid var(--line); margin: var(--s2) 0 var(--s2); }
+.stack i { display: block; height: 100%; min-width: 14px; }
+.stack i.ok { background: #3d8f68; } .stack i.oko { background: repeating-linear-gradient(45deg, #cfe5d9, #cfe5d9 4px, #f2f8f4 4px, #f2f8f4 8px); border-left: 1px solid #3d8f68; }
+.stack i.warn { background: #c98f3d; } .stack i.info { background: #6f96b3; } .stack i.mut { background: #c9c6bd; } .stack i.bad { background: #c26a60; }
+.stack-leg { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: 12px; color: var(--ink-2); }
+.stack-leg em { font-style: normal; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* ---------- 表格与 pill ---------- */
+.tw { overflow-x: auto; margin: 0 0 var(--s4); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.55; }
+thead { display: table-header-group; }
+th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); border-bottom: 2px solid var(--ink); padding: 6px 10px 6px 0; white-space: nowrap; }
+td { border-bottom: 1px solid var(--line); padding: 8px 10px 8px 0; vertical-align: top; }
+td.n, th.n { text-align: right; padding-right: 10px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 650; border-radius: 999px; padding: 1px 8px; white-space: nowrap; border: 1px solid transparent; }
+.p-ok { color: var(--good); background: var(--good-bg); border-color: #cde5d6; }
+.p-warn { color: var(--warn); background: var(--warn-bg); border-color: #e8d5ac; }
+.p-bad { color: var(--bad); background: var(--bad-bg); border-color: #efd0cb; }
+.p-info { color: var(--info); background: var(--info-bg); border-color: #cfdfe9; }
+.p-accent { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-line); }
+.p-mut { color: var(--ink-2); background: #f0eee8; border-color: var(--line-2); }
+.p-o { background: transparent; }
+.p-o.p-ok { border-color: #9cc8af; background: transparent; }
+.p-o.p-mut { border-color: var(--line-2); background: transparent; color: var(--ink-3); }
+tr.is-click { cursor: pointer; transition: background var(--dur) var(--ease); }
+tr.is-click:hover { background: #f4f3ee; }
+.cx { letter-spacing: 2px; font-size: 11px; color: var(--accent-ink); }
+.cx span { color: var(--line-2); }
+.chip { display: inline-block; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); background: #f4f2ec; border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; margin: 1px 3px 1px 0; white-space: nowrap; }
+
+/* ---------- 过滤器 ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin: 0 0 var(--s3); }
+.filters label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.filters select, .filters input { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 4px 8px; }
+.filters select:focus, .filters input:focus { outline: 2px solid var(--accent-line); }
+.count-line { font-size: 12px; color: var(--ink-3); margin: 0 0 var(--s2); }
+.hint { font-size: 12px; color: var(--ink-3); margin: 0 0 var(--s2); }
+.hint b { color: var(--accent-ink); }
+
+/* ---------- 四象限 ---------- */
+.quad-wrap { display: grid; grid-template-columns: 1fr 13rem; gap: var(--s4); align-items: start; margin-bottom: var(--s4); }
+.quad { position: relative; height: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.quad .qline-v { position: absolute; top: 0; bottom: 0; left: 60%; width: 1px; background: var(--line-2); }
+.quad .qline-h { position: absolute; left: 0; right: 0; top: 38%; height: 1px; background: var(--line-2); }
+.quad .qlab { position: absolute; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 6px 10px; }
+.quad .q1 { top: 0; left: 0; } .quad .q2 { top: 0; right: 0; color: var(--bad); }
+.quad .q3 { bottom: 0; left: 0; } .quad .q4 { bottom: 0; right: 0; color: var(--warn); }
+.quad .axis { position: absolute; font-size: 10.5px; color: var(--ink-3); }
+.quad .ax { bottom: 2px; right: 10px; } .quad .ay { top: 6px; left: 50%; transform: translateX(-50%); }
+.qdot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(22,24,29,.25); font-size: 11px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform var(--dur) var(--ease); }
+.qdot:hover { transform: scale(1.18); }
+.qdot.st-done { background: #3d8f68; } .qdot.st-verify { background: #3d8f68; outline: 2px dashed #3d8f68; outline-offset: 2px; }
+.qdot.st-wip { background: #c98f3d; } .qdot.st-design { background: #6f96b3; }
+.qdot.st-todo { background: #b3b0a7; } .qdot.st-stay { background: #6a7078; } .qdot.st-drop { background: #c26a60; }
+.qleg { font-size: 12px; color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s3); }
+.qleg .t { font-weight: 700; color: var(--ink); margin-bottom: var(--s2); font-size: 12.5px; }
+.qleg li { margin: 3px 0; }
+.qleg ul { margin: 0; padding-left: 1.2em; }
+
+/* ---------- 服务矩阵 ---------- */
+.mdot { color: var(--accent); font-size: 13px; }
+.mcell { text-align: center; }
+tr.geo td { background: #f5f9f7; }
+tr.retire td { background: #fdf5f4; }
+
+/* ---------- 波次 ---------- */
+.waves { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s3); margin: 0 0 var(--s4); }
+.wave { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; font-size: 12.5px; background: var(--panel); }
+.wave header { padding: var(--s2) var(--s3); color: #fff; font-weight: 650; font-size: 13px; }
+.wave .when { display: block; font-size: 11px; font-weight: 400; opacity: .8; }
+.wave ul { margin: 0; padding: var(--s3); list-style: none; }
+.wave li { margin-bottom: 6px; }
+.wave li .jn { font-weight: 650; }
+.wv-0 header { background: #6a7078; } .wv-1 header { background: var(--accent); }
+.wv-2 header { background: #96590a; } .wv-3 header { background: var(--ink); }
+
+/* ---------- 弹层（旅程详情） ---------- */
+.modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(22,24,29,.45); display: none; align-items: flex-start; justify-content: center; padding: var(--s5) var(--s4); overflow-y: auto; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--panel); border-radius: var(--r-md); max-width: 56rem; width: 100%; padding: var(--s5); box-shadow: 0 12px 40px rgba(22,24,29,.3); }
+.modal .mhead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); border-bottom: 2px solid var(--ink); padding-bottom: var(--s3); margin-bottom: var(--s4); }
+.modal .mhead h3 { margin: 0; font-size: 19px; }
+.modal .mpills { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.mclose { font: inherit; font-size: 12.5px; color: var(--ink-2); background: #f0eee8; border: 1px solid var(--line-2); border-radius: 999px; padding: 4px 14px; cursor: pointer; white-space: nowrap; }
+.mclose:hover { color: var(--bad); border-color: #efd0cb; background: var(--bad-bg); }
+.mgrid { display: grid; grid-template-columns: minmax(15rem, 22rem) 1fr; gap: var(--s5); }
+@media (max-width: 820px) { .mgrid { grid-template-columns: 1fr; } }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--s3); }
+.shot { aspect-ratio: 9/16; border-radius: 10px; border: 1.5px dashed var(--line-2); background: linear-gradient(160deg, #f4f2ec, #e9e6de); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: var(--s2); text-align: center; }
+.shot .ic { width: 26px; height: 26px; border-radius: 6px; border: 1.5px solid var(--line-2); background: #fff; }
+.shot .nm { font-size: 11.5px; font-weight: 650; color: var(--ink-2); line-height: 1.4; }
+.shot .ph { font-size: 10px; color: var(--ink-3); }
+.msec .t { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink); margin: 0 0 var(--s2); }
+.msec { margin-bottom: var(--s4); }
+.mnote { font-size: 12.5px; color: var(--ink-2); background: #f8f7f3; border-left: 3px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: var(--s2) var(--s3); }
+
+/* ---------- 打印 ---------- */
+@media print {
+  html { font-size: 11.5pt; }
+  body { background: #fff; }
+  .nav, .filters, .hint, .modal-bg { display: none !important; }
+  .cover { background: #fff; color: var(--ink); border-bottom: 2px solid var(--ink); padding-bottom: var(--s5); }
+  .cover .kicker { color: var(--accent); } .cover h1 { color: var(--ink); }
+  .cover .thesis { color: var(--ink-2); } .cover .thesis b { color: var(--ink); }
+  .cover .meta { border-top: 1px solid var(--line-2); color: var(--ink-3); }
+  .cover .badge { color: var(--warn); background: var(--warn-bg); border-color: #e8d5ac; }
+  section.sec { break-before: page; padding-top: var(--s4); }
+  .kpi, .wave, .panel, .verdict, .bar-row, .quad-wrap, .stack { break-inside: avoid; }
+  tr.is-click:hover { background: none; }
+  a { color: var(--ink); text-decoration: none; }
+}
+@media (max-width: 640px) {
+  .cover { padding: var(--s7) var(--s4) var(--s6); }
+  .nav .in, main { padding-left: var(--s4); padding-right: var(--s4); }
+  .bar-row { grid-template-columns: 7.5rem 1fr 8rem; font-size: 12px; }
+  .sechead .no { display: none; }
+  .quad-wrap { grid-template-columns: 1fr; }
+}
+ul.plain { margin: 0 0 var(--s4); padding-left: 1.35em; }
+ul.plain li { margin-bottom: 6px; }
+footer.page { max-width: 60rem; margin: 0 auto; padding: var(--s4) var(--s5) var(--s7); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="in">
+    <p class="kicker">迁移现状分析 · 业务旅程视角 · 产品与管理层可读</p>
+    <h1>旧 Host App 业务旅程台账 <span class="badge">示例数据版 · M2 快照</span></h1>
+    <p class="thesis">工程评估报告（host-app-migration-report-v0.1.html）回答<b>「资产怎么迁」</b>；本台账回答<b>「用户旅程还差多少、每个页面靠什么活着」</b>——逐旅程登记页面、实现形态（壳原生 / 复用框架）、后端依赖、迁移去向与状态。旅程用于<b>验收完整性</b>，服务依赖用于<b>决定顺序与风险</b>，两份文书以切片号与波次互相对齐。</p>
+    <div class="meta">
+      <span>v0.1 草稿</span><span>虚构快照 2027-06-30（M2）</span><span>Owner ____</span><span>Reviewer ____</span><span>术语以 GLOSSARY.md 为准</span>
+    </div>
+  </div>
+</header>
+
+<nav class="nav"><div class="in">
+  <span class="t">旅程台账 · v0.1</span>
+  <ul>
+    <li><a href="#s1">§1 管理层摘要</a></li><li><a href="#s2">§2 旅程台账</a></li><li><a href="#s3">§3 服务依赖</a></li><li><a href="#s4">§4 复用框架</a></li><li><a href="#s5">§5 波次映射</a></li><li><a href="#s6">§6 风险与决策</a></li><li><a href="#s7">§7 附录</a></li>
+  </ul>
+</div></nav>
+
+<main>
+
+<section class="sec" id="s1" style="padding-top:var(--s5)">
+  <div class="sechead"><span class="no">§1</span><div><h2>管理层摘要</h2><p class="lede">结论先行：一句话裁决 · 数字锚 · 风险 · 需要拍板的事——只读这页即可复述全局</p></div></div>
+
+  <div class="verdict">
+    <div class="vt">结论一句话</div>
+    <p>迁移按<b>「旅程验收、服务排序」</b>双轴推进：9 条需迁移旅程中 <b>4 条已完成或验证中</b>，W2 主攻波 3 条进行中；两个地基能力（<b>登录态、埋点上报</b>）扇入最广、已在 W1 提前稳定，W2 起可全速；<b>1 条旅程与 1 个后端服务建议退役</b>，待产品与后端确认。</p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="num" id="k-scope">—</div><div class="label">盘点范围</div><div class="sub">全部旅程已完成页面级盘点（页面 × 截图 × API 依赖卡），盘点覆盖 100%</div></div>
+    <div class="kpi"><div class="num" id="k-prog">—</div><div class="label">旅程完成率</div><div class="sub" id="k-prog-sub">—</div></div>
+    <div class="kpi"><div class="num">2/2<small> 地基服务</small></div><div class="label">先序依赖已稳</div><div class="sub">analytics-collector（S1 搬运 + 双打对账）与 auth-gateway（W1 拆反向依赖 + 双 token）——扇入最广，先稳才能全速</div></div>
+    <div class="kpi"><div class="num">1<small> 项退役待批</small></div><div class="label">范围收缩机会</div><div class="sub">旧优惠券旅程（流量 &lt;1 次/季）+ coupon-api 仅被该旅程调用——迁移是退役死功能的最佳窗口</div></div>
+  </div>
+
+  <h3><span class="idx">1.1</span>状态分布（由 §2 台账实时汇总）</h3>
+  <div class="stack" id="status-stack"></div>
+  <div class="stack-leg" id="status-leg"></div>
+  <p class="aside"><b>口径</b>　「旅程完成率」分母排除「保持治理」与「不迁移」两类；代码行口径见工程报告 §4.4（M2 判据 ≥40%）。<b>旅程数 ≠ 代码量</b>：下单与支付一条旅程占壳代码热区 #1，两种口径都要看，防止「旅程过半、代码没过半」的错觉。</p>
+
+  <h3><span class="idx">1.2</span>前三条风险（完整登记册见 §6）</h3>
+  <div class="tw"><table>
+    <thead><tr><th style="width:7.5rem">项</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td>风险 ①</td><td>登录态切换期断登（中概率 / 高影响）——旧 SSO 废弃换统一认证，处置：双 token 过渡 + 灰度观察窗口，见 §6</td></tr>
+      <tr><td>风险 ②</td><td>埋点口径断崖（中 / 高）——管理层报表连续性受损；处置：新旧埋点双打 3 个月、事件级对账 diff=0 后才切，见 §6</td></tr>
+      <tr><td>风险 ③</td><td>Checkout × OrderFlow 同片交付复杂度（高 / 中）——时间耦合 34 次/季，拆片必返工；已编入同一切片，见 §2 行 5</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="idx">1.3</span>需要拍板的事（给管理层的 ask）</h3>
+  <div class="tw"><table>
+    <thead><tr><th>事项</th><th>建议</th><th>需要谁</th></tr></thead>
+    <tbody>
+      <tr><td>旧优惠券旅程退役</td><td>不迁移，入口导流至客服 FAQ；coupon-api 随之下线</td><td>产品</td></tr>
+      <tr><td>搜索旅程排期</td><td>默认 W3；若运营侧需要，可用 1 名 iOS 换 1 个火车班提前</td><td>老板 / 资源</td></tr>
+      <tr><td>埋点双打成本</td><td>双流 3 个月的数据处理成本需 Data 团队确认额度</td><td>Data 团队</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="s2">
+  <div class="sechead"><span class="no">§2</span><div><h2>旅程台账</h2><p class="lede">本报告主体：左列旅程 · 点击行看页面截图与 API 依赖 · 形态列即复用决策的输入</p></div></div>
+
+  <p class="tblcap"><b>2.1 实现形态构成</b>——形态即工程报告的四类资产（表 A/B/C/D）：右边这列不是标签，是两份报告的 <b>join 键</b></p>
+  <div class="bar-row"><span>壳原生（切片对象 · 表 D）</span><div class="bar-track"><div class="bar-fill b-mut" style="width:42%"></div></div><span class="bar-val" id="bar-shell">—</span></div>
+  <div class="bar-row"><span>自建 fw 承载（插件化 · 表 B）</span><div class="bar-track"><div class="bar-fill" style="width:25%"></div></div><span class="bar-val" id="bar-fw">—</span></div>
+  <div class="bar-row"><span>共用 plugin 承载（治理 · 表 A）</span><div class="bar-track"><div class="bar-fill b-warn" style="width:17%"></div></div><span class="bar-val" id="bar-plugin">—</span></div>
+  <div class="bar-row"><span>legacy fw 承载（搬运 · 表 C）</span><div class="bar-track"><div class="bar-fill b-info" style="width:17%"></div></div><span class="bar-val" id="bar-legacy">—</span></div>
+
+  <h3><span class="idx">2.2</span>旅程清单</h3>
+  <div class="filters" id="filters">
+    <label for="f-form">形态</label><select id="f-form"><option value="">全部</option></select>
+    <label for="f-status">状态</label><select id="f-status"><option value="">全部</option></select>
+    <label for="f-strat">策略</label><select id="f-strat"><option value="">全部</option></select>
+    <label for="f-q">搜索</label><input id="f-q" type="search" placeholder="旅程 / 服务 / 页面…">
+  </div>
+  <p class="count-line" id="count-line">—</p>
+  <p class="hint"><b>点击任意行</b>展开该旅程的页面截图、逐页 API 依赖、本地存储与迁移备注。截图列在迁移期会从「现状截图」演进为「新旧对比 + parity 勾选」（见附录 C）。</p>
+  <div class="tw"><table id="inv-table">
+    <thead><tr>
+      <th class="n">#</th><th>旅程 · 页面</th><th>实现形态</th><th>后端依赖</th><th class="n">重要性</th><th>复杂度</th><th>迁移策略</th><th>状态</th><th>波次 · 工程锚点</th>
+    </tr></thead>
+    <tbody id="inv-body"></tbody>
+  </table></div>
+
+  <h3><span class="idx">2.3</span>优先级矩阵（业务重要性 × 复杂度）</h3>
+  <div class="quad-wrap">
+    <div class="quad" id="quad">
+      <div class="qline-v"></div><div class="qline-h"></div>
+      <div class="qlab q1">快赢 · 优先迁移</div><div class="qlab q2">重点攻坚 · 专项方案</div>
+      <div class="qlab q3">批量顺带 · 排后</div><div class="qlab q4">评估简化 / 降级</div>
+      <div class="axis ax">复杂度 →</div><div class="axis ay">↑ 业务重要性</div>
+    </div>
+    <div class="qleg">
+      <div class="t">怎么读这张图</div>
+      <ul>
+        <li><b>右上</b>（P0 · 高复杂）：先出专项方案再动工——下单支付、登录账号在此</li>
+        <li><b>左上</b>（P0 · 低复杂）：快赢，第一批迁移验证端到端</li>
+        <li><b>右下</b>（低重要 · 高复杂）：价值撑不起成本——订单管理在此，靠 OrderFlow 插件化顺带解决，不单独投入</li>
+        <li><b>左下</b>：长尾，批量顺带迁移或退役</li>
+      </ul>
+      <p style="margin:8px 0 0">点的颜色 = 状态（同 §2.2 图例）；点击点同样展开旅程详情。</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s3">
+  <div class="sechead"><span class="no">§3</span><div><h2>横切服务依赖</h2><p class="lede">页面视角的盲区在这里补齐：服务 → 旅程反向索引，识别共享服务与退役候选</p></div></div>
+
+  <p class="tblcap"><b>3.1 服务 × 旅程矩阵</b>——● 表示依赖；按扇入降序。这张表回答页面视图回答不了的问题：<b>谁被很多人依赖（地基）、谁没人依赖（退役候选）</b></p>
+  <div class="tw"><table id="svc-table">
+    <thead><tr id="svc-head"></tr></thead>
+    <tbody id="svc-body"></tbody>
+  </table></div>
+  <p class="aside"><b>判读</b>　① <b>analytics-collector 扇入 12</b>：所有旅程都经它上报——这就是 S1 把 AnalyticsKit 列为首刀搬运的原因，也是埋点必须双打的原因。② <b>auth-gateway 扇入 6</b>：登录态不稳，半张地图返工——所以 W1 先拆 LoginBridge 反向依赖、上双 token。③ <b>coupon-api 扇入 1 且唯一调用方不迁移</b>：服务端同步退役，少迁一个接口、少养一个服务。<b>页面视角会把「登录」当成某几个页面的小依赖，只有反向索引能暴露它是地基。</b></p>
+
+  <h3><span class="idx">3.2</span>页面视角抓不到的依赖（靠后端 review 补齐的盲区清单）</h3>
+  <div class="tw"><table>
+    <thead><tr><th>盲区类型</th><th>本项目实例</th><th>登记到哪</th></tr></thead>
+    <tbody>
+      <tr><td>服务端异步回调</td><td>支付结果回调 pay-gateway → 客户端轮询 + 服务端推送双通道</td><td>旅程 5 详情 · API 依赖卡</td></tr>
+      <tr><td>推送 / 服务端主动触达</td><td>push-service 触发消息中心角标与首页运营位刷新</td><td>旅程 7、2 详情</td></tr>
+      <tr><td>定时 / 后台任务</td><td>埋点批量上报的补发重试（AnalyticsKit 内部调度）</td><td>旅程 11 详情</td></tr>
+      <tr><td>网关级能力</td><td>auth-gateway 的鉴权 / 限流 / 灰度策略对两端一致</td><td>§3.1 矩阵 · 迁移要求列</td></tr>
+      <tr><td>数据与登录态迁移</td><td>Keychain session 格式、本地缓存失效策略（双 token 过渡）</td><td>旅程 1 备注 · §6 风险 ①</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="s4">
+  <div class="sechead"><span class="no">§4</span><div><h2>复用框架台账</h2><p class="lede">右侧「混合 / 依赖框架」列的汇总视图：每个框架一条线——复用决策、承载旅程、风险</p></div></div>
+  <div class="tw"><table>
+    <thead><tr><th>框架 / SDK</th><th>类别</th><th>承载旅程</th><th>复用决策</th><th>关键风险与处置</th></tr></thead>
+    <tbody>
+      <tr><td>LoginBridge</td><td>共用 plugin（表 A）</td><td>1 登录与账号</td><td><span class="pill p-ok">治理 · 复用</span></td><td>反向依赖旧壳 SessionStore（已 W1 拆除）；登录态双 token 过渡</td></tr>
+      <tr><td>PushGateway</td><td>共用 plugin（表 A）</td><td>7 消息中心</td><td><span class="pill p-ok">治理 · 复用</span></td><td>反向依赖 APNSCenter（已 W1 拆除）；新旧 Host 消息不重不漏需对账</td></tr>
+      <tr><td>MediaPicker / ShareKit</td><td>共用 plugin（表 A）</td><td>8 媒体选择 · 9 分享</td><td><span class="pill p-ok">治理 · 复用</span></td><td>ShareKit 碰 ThemeManager（已拆）；保持治理，不迁移</td></tr>
+      <tr><td>Account · OrderFlow · PaymentCore</td><td>自建 fw（表 B）</td><td>1 · 5 · 6</td><td><span class="pill p-accent">插件化改造</span></td><td>OrderFlow 扇入 17 × 继承 6 层——W2 批 2；与 Checkout 同切片</td></tr>
+      <tr><td>AnalyticsKit</td><td>legacy fw（表 C）</td><td>11 埋点与隐私</td><td><span class="pill p-info">搬运 · S1 首刀</span></td><td>golden master 21 组快照；迁移期新旧双打 3 个月，diff=0 才切</td></tr>
+      <tr><td>ImagePipeline</td><td>legacy fw（表 C）</td><td>4 商品详情</td><td><span class="pill p-info">拆适配后搬运</span></td><td>碰旧壳 ThemeManager 单例——先拆适配层再搬（W2 批 2）</td></tr>
+    </tbody>
+  </table></div>
+  <p class="aside"><b>与工程报告的关系</b>　本表是工程报告表 A/B/C 的「旅程侧索引」：完整依赖体检（版本、扇入扇出、行数）在工程报告 §2.2，此处只登记「哪个框架承载哪条旅程、复用决策是什么」——产品侧看这页就够了。</p>
+</section>
+
+<section class="sec" id="s5">
+  <div class="sechead"><span class="no">§5</span><div><h2>波次映射</h2><p class="lede">与工程报告 §4.3 同一张波次表，只是编组单位从模块换成旅程</p></div></div>
+  <div class="waves">
+    <div class="wave wv-0"><header>W0 教育波<span class="when">2 周</span></header><ul>
+      <li>本台账建账（页面 × 依赖卡采集）</li>
+      <li>plugin 协议内训 + 概念映射</li>
+      <li>口径对齐：重要性 / 复杂度 / 状态定义</li>
+    </ul></div>
+    <div class="wave wv-1"><header>W1 首发波<span class="when">2027Q1</span></header><ul>
+      <li><span class="jn">7 消息中心</span>——首刀 S3（已完成）</li>
+      <li><span class="jn">11 埋点与隐私</span>——首刀 S1（已完成）</li>
+      <li><span class="jn">8 / 9</span> plugin 治理保持（已完成）</li>
+      <li>LoginBridge / PushGateway 反向依赖拆除（已完成）</li>
+    </ul></div>
+    <div class="wave wv-2"><header>W2 主攻波<span class="when">2027Q2–Q3</span></header><ul>
+      <li><span class="jn">2 首页与推荐流</span>（已完成）</li>
+      <li><span class="jn">5 下单与支付</span>（Checkout × OrderFlow 同片 · 进行中）</li>
+      <li><span class="jn">4 商品详情</span>（ImagePipeline 搬运 · 验证中）</li>
+      <li><span class="jn">6 订单管理</span> · <span class="jn">1 登录与账号</span>（进行中）</li>
+    </ul></div>
+    <div class="wave wv-3"><header>W3 收尾波<span class="when">2027Q4</span></header><ul>
+      <li><span class="jn">3 搜索</span> · <span class="jn">10 个人中心</span> 切片</li>
+      <li><span class="jn">12 旧优惠券</span> 退役 + coupon-api 下线评审</li>
+      <li>parity 总验收 · 桥清单清零</li>
+    </ul></div>
+  </div>
+  <p class="aside"><b>编组逻辑</b>　W1 选「小而端到端」的旅程验证管道；W2 吃热区（下单支付 = 热区 #1）；W3 收长尾与退役。每个旅程进入灰度的放行判据用工程报告的度量门禁（§4.5）与切片 DoD 六项——<b>旅程是验收单位，门禁是放行判据</b>。</p>
+</section>
+
+<section class="sec" id="s6">
+  <div class="sechead"><span class="no">§6</span><div><h2>风险登记册与待决策</h2><p class="lede">与工程报告 §4.6 同一登记册的旅程侧条目；缓解指向机制而非愿望</p></div></div>
+  <div class="tw"><table>
+    <thead><tr><th>风险</th><th>概率 / 影响</th><th>缓解机制</th><th>回滚</th></tr></thead>
+    <tbody>
+      <tr><td>登录态切换断登（旅程 1）</td><td>中 / 高</td><td>双 token 并存过渡期；灰度窗口观察续期失败率 &lt;0.1% 再扩大</td><td>token 解析回退旧网关</td></tr>
+      <tr><td>埋点口径断崖（全旅程）</td><td>中 / 高</td><td>新旧双打 3 个月，事件级对账 diff=0 后切流；管理层报表标注双轨期</td><td>报表切回旧管道</td></tr>
+      <tr><td>同片交付复杂度（旅程 5）</td><td>高 / 中</td><td>Checkout × OrderFlow 编入同一切片；特征测试先行 + 双人评审</td><td>整片回退旧实现</td></tr>
+      <tr><td>退役误伤（旅程 12）</td><td>低 / 中</td><td>下线前 2 个班次埋点监控入口流量；客服 FAQ 先上线再摘入口</td><td>恢复入口与 coupon-api</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="s7">
+  <div class="sechead"><span class="no">§7</span><div><h2>附录</h2><p class="lede">采集方法 · 字段口径 · 换真指南——本文件自身就是模板</p></div></div>
+
+  <h3><span class="idx">A</span>页面依赖卡采集 SOP（后台数据怎么补齐）</h3>
+  <div class="tw"><table>
+    <thead><tr><th style="width:6rem">步骤</th><th>做法</th><th>产出</th></tr></thead>
+    <tbody>
+      <tr><td>1 · 同步抓包</td><td>页面盘点时挂 Charles / Proxyman，<b>逐页按真实用户路径操作所有分支</b>，顺手录下网络请求——截图和 API 同一次点击里采完，不要事后补</td><td>每页一张依赖卡（截图 + API + 存储 + SDK 调用）</td></tr>
+      <tr><td>2 · 三方对账</td><td>抓包（实际行为）× 代码扫描（静态声明）× 网关日志（真实流量）交叉核对；日志同时免费产出<b>流量证据</b>，支撑退役决策</td><td>漏采 API 清零；每旅程 PV / 调用量</td></tr>
+      <tr><td>3 · 后端 review</td><td>与后端逐服务过一遍 §3.1 矩阵，补上抓包抓不到的：异步回调、推送触达、定时任务、网关能力、数据迁移（§3.2 盲区清单）</td><td>矩阵定稿 + 服务迁移要求列</td></tr>
+      <tr><td>4 · 反向索引</td><td>汇总出「服务 → 旅程」索引（§3.1），按扇入排序，标记地基服务与退役候选</td><td>波次排序依据 + 退役提案</td></tr>
+      <tr><td>5 · 埋点登记</td><td>每旅程登记埋点事件清单，迁移期双打对账</td><td>parity 清单的埋点项</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="idx">B</span>字段口径（全表统一标尺）</h3>
+  <div class="tw"><table>
+    <thead><tr><th style="width:6.5rem">字段</th><th>取值与定义</th></tr></thead>
+    <tbody>
+      <tr><td>实现形态</td><td><b>壳原生</b>（纯本地页面 → 切片迁移）· <b>自建 fw 承载</b>（复用 → 插件化）· <b>共用 plugin 承载</b>（复用 → 治理）· <b>legacy fw 承载</b>（复用 → 搬运）——对应工程报告表 D / B / A / C</td></tr>
+      <tr><td>业务重要性</td><td><b>P0</b> 营收 / 合规直接相关 · <b>P1</b> 主流程但有替代路径 · <b>P2</b> 长尾（用网关日志流量佐证，不拍脑袋）</td></tr>
+      <tr><td>复杂度</td><td>1–5：1 = 静态展示 · 3 = 多状态表单 + 2–4 个 API · 5 = 复杂状态机 / 离线 / 实时，5+ API 或深度框架耦合</td></tr>
+      <tr><td>迁移策略</td><td>切片迁移（壳代码提取）· 插件化改造 · 搬运（golden master）· 治理保持（不迁，登记即可）· 随旧退役</td></tr>
+      <tr><td>状态</td><td>未启动 → 方案设计 → 迁移中 → 验证中 → 已完成；另有 保持治理 / 不迁移 两个终态旁支</td></tr>
+      <tr><td>工程锚点</td><td>指向工程报告的表行 / 切片号（如「表 B OrderFlow · W2 批 2」）——两份报告靠它对齐，不靠记忆</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3><span class="idx">C</span>换真指南（本文件即模板）</h3>
+  <ul class="plain">
+    <li><b>数据即代码</b>：全部数据在页尾 <code>&lt;script&gt;</code> 的 <code>JOURNEYS</code> / <code>SERVICES</code> 数组里，逐项换真即可；§1 仪表盘与 §2.1 构成图<b>自动重算</b>——台账是单一事实源，摘要永远不与明细打架。</li>
+    <li><b>截图</b>：弹层内的占位块换成 <code>shots/旅程ID-页面.png</code>；迁移期同一位置放<b>新旧对比</b>。</li>
+    <li><b>中列演进三阶段</b>：现状截图（盘点期）→ 新旧对比（迁移中）→ parity 勾选清单（验收期：截图对比 / 埋点 diff / 特征测试 / 门禁四项）。</li>
+    <li><b>周期</b>：每火车班更新一次状态列；变更写进版本号，评审会上任何「怎么算的」都要能指回台账行。</li>
+  </ul>
+</section>
+
+</main>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+</div>
+
+<footer class="page">
+  《旧 Host App 业务旅程台账 · 页面级迁移现状地图》 v0.1 · 示例数据版（虚构快照 2027-06-30）· Owner ____ · Reviewer ____<br>
+  姊妹篇：host-app-migration-report-v0.1.html（资产视角）——旅程验收完整性，资产决定怎么迁；术语以 GLOSSARY.md 为准。
+</footer>
+
+<script>
+/* ================================================================
+ * 数据区（模板唯一需要维护的部分）
+ * JOURNEYS: 每条业务旅程一行; SERVICES: 后端服务反向索引
+ * ================================================================ */
+const JOURNEYS = [
+  { id:1, name:"登录与账号", pages:["手机号登录页","验证码页","账号资料页","绑定第三方页","注销流程页"],
+    form:"fw", services:["auth-gateway","account-api","analytics-collector"],
+    imp:"P0", cx:4, strat:"pluginize", status:"wip", wave:"W2", anchor:"表 B Account · 批 2 · LoginBridge(表 A)", owner:"@李四",
+    apis:[["POST","/v2/auth/token","换登录态 token"],["POST","/v2/auth/refresh","续期（双 token 过渡）"],["GET","/v2/account/profile","读取资料"],["PATCH","/v2/account/profile","修改资料"]],
+    storage:"Keychain: session_token / refresh_token", events:"login_result, bind_3rd, logout",
+    note:"旧 SSO 废弃换统一认证。LoginBridge 反向依赖（SessionStore）已于 W1 拆除；登录态双 token 过渡方案见 §6 风险 ①。注销流程页仅存量用户可达——盘点时差点漏采，靠入口埋点兜底。" },
+  { id:2, name:"首页与推荐流", pages:["首页","搜索直达页","运营位弹层","下拉刷新设置"],
+    form:"shell", services:["feed-api","analytics-collector"],
+    imp:"P0", cx:3, strat:"slice", status:"done", wave:"W2", anchor:"表 D Home 行 · 热区 #2", owner:"@王五",
+    apis:[["GET","/v2/feed/home","运营位配置"],["GET","/v2/feed/recommend","推荐流分页"]],
+    storage:"UserDefaults: home_layout_cache", events:"home_expose, feed_click",
+    note:"热区 #2（12 个月提交 14%）。切片完成：特征测试 15 条 + 埋点 diff=0 + 回滚开关演练通过。" },
+  { id:3, name:"搜索", pages:["搜索落地页","结果页"],
+    form:"shell", services:["search-api","analytics-collector"],
+    imp:"P1", cx:2, strat:"slice", status:"design", wave:"W3", anchor:"表 D · W3", owner:"@王五",
+    apis:[["GET","/v2/search/suggest","联想词"],["GET","/v2/search/results","结果分页"]],
+    storage:"UserDefaults: search_history(迁移时清理)", events:"search_submit, result_click",
+    note:"默认 W3。老板若问能否提前：加 1 人可换 1 个火车班（§1.3 决策项）。" },
+  { id:4, name:"商品详情", pages:["商品详情页","SKU 选择器","评价列表页"],
+    form:"legacy", services:["product-api","feed-api","analytics-collector"],
+    imp:"P0", cx:3, strat:"port", status:"verify", wave:"W2", anchor:"表 C ImagePipeline · 搬运批 2", owner:"@赵六",
+    apis:[["GET","/v2/product/{id}","商品信息"],["GET","/v2/product/{id}/price","实时价格"],["POST","/v2/track/exposure","曝光埋点"]],
+    storage:"内存缓存: price_snapshot", events:"pd_expose, sku_select",
+    note:"页面由 legacy ImagePipeline 承载（图片渲染管线）。已拆 ThemeManager 适配层并搬运，golden master 对比验证中——验证项含低端机图片解码 p90。" },
+  { id:5, name:"下单与支付", pages:["购物车","订单确认页","收货地址选择","支付方式选择","支付结果页","订单异常兜底页"],
+    form:"fw", services:["order-api","pay-gateway","analytics-collector"],
+    imp:"P0", cx:5, strat:"slice", status:"wip", wave:"W2", anchor:"表 D Checkout × 表 B OrderFlow/PaymentCore · 同一片", owner:"@张三",
+    apis:[["POST","/v2/order/preview","订单预览"],["POST","/v2/order/create","创建订单"],["POST","/v2/pay/authorize","支付授权"],["GET","/v2/pay/result","支付结果轮询"]],
+    storage:"Keychain: pay_credentials; DB: pending_orders 表（迁移需双写）", events:"checkout_start, pay_result",
+    note:"全项目最高风险旅程：时间耦合 34 次/季 → 与 OrderFlow 插件化编入同一切片，拆开必返工。支付回调双通道（§3.2 行 1）；pending_orders 本地表迁移期新旧双写对账。" },
+  { id:6, name:"订单管理", pages:["订单列表页","订单详情页","售后申请页","退款进度页"],
+    form:"fw", services:["order-api","analytics-collector"],
+    imp:"P1", cx:4, strat:"pluginize", status:"wip", wave:"W2", anchor:"表 B OrderFlow · 批 2", owner:"@张三",
+    apis:[["GET","/v2/orders/list","订单列表"],["GET","/v2/orders/{id}","订单详情"],["POST","/v2/orders/{id}/cancel","取消订单"]],
+    storage:"DB: orders_cache（首屏缓存）", events:"order_view, refund_apply",
+    note:"OrderFlow 扇入 17 × 继承 6 层——高复杂低重要象限的典型：不单独投入，跟随 OrderFlow 插件化顺带完成（§2.3 右下）。" },
+  { id:7, name:"消息中心", pages:["消息列表页","消息详情页","推送设置页"],
+    form:"shell", services:["push-service","analytics-collector"],
+    imp:"P1", cx:2, strat:"slice", status:"done", wave:"W1", anchor:"表 D Messaging 行 · 首刀 S3", owner:"@王五",
+    apis:[["GET","/v2/messages/list","消息列表"],["POST","/v2/messages/read","上报已读"],["POST","/v2/push/register","推送 token 注册"]],
+    storage:"UserDefaults: unread_badge", events:"msg_open, push_tap",
+    note:"首刀 S3 已完成：特征测试 12 条、埋点 diff=0、回滚开关 flag_messaging_new 留存至旧 Host 退役。PushGateway 反向依赖（APNSCenter）W1 已拆。" },
+  { id:8, name:"内容拍摄与媒体选择", pages:["拍摄页","相册选择页","编辑预览页"],
+    form:"plugin", services:["media-upload","analytics-collector"],
+    imp:"P2", cx:2, strat:"govern", status:"stay", wave:"W1", anchor:"表 A MediaPicker · 治理台账", owner:"@王五",
+    apis:[["POST","/v2/media/upload","分片上传"],["GET","/v2/media/quota","配额查询"]],
+    storage:"相册权限 + 沙盒临时文件（不迁移）", events:"media_pick, upload_done",
+    note:"共用 plugin 双 Host 同版本消费——治理保持，不迁移。台账登记 owner × 版本，双 Host CI 门禁守护。" },
+  { id:9, name:"分享", pages:["分享面板","分享结果浮层"],
+    form:"plugin", services:["analytics-collector"],
+    imp:"P2", cx:1, strat:"govern", status:"stay", wave:"W1", anchor:"表 A ShareKit · 治理台账", owner:"@赵六",
+    apis:[["POST","/v2/share/shorturl","短链生成"]],
+    storage:"无持久化", events:"share_out",
+    note:"反向依赖旧壳 ThemeManager 已拆（W1）；此后 ShareKit 只依赖最小共享契约——治理完成，保持。" },
+  { id:10, name:"个人中心与设置", pages:["个人中心页","设置列表页","隐私设置页","关于页"],
+    form:"shell", services:["account-api","analytics-collector"],
+    imp:"P1", cx:2, strat:"slice", status:"todo", wave:"W3", anchor:"表 D ProfileSettings 行", owner:"@李四",
+    apis:[["GET","/v2/account/profile","个人资料"],["GET","/v2/account/privacy","隐私设置读取"],["POST","/v2/account/logout","退出登录"]],
+    storage:"UserDefaults: settings_flags", events:"settings_change, privacy_toggle",
+    note:"隐私设置页涉及合规文案——切片时需法务复核文案版本，是 W3 的关键路径依赖。" },
+  { id:11, name:"埋点与隐私开关", pages:["数据上报说明页","隐私开关页"],
+    form:"legacy", services:["analytics-collector"],
+    imp:"P1", cx:2, strat:"port", status:"done", wave:"W1", anchor:"表 C AnalyticsKit · 首刀 S1", owner:"@张三",
+    apis:[["POST","/v2/collect/batch","批量上报（含补发重试）"],["GET","/v2/collect/config","采样与开关配置"]],
+    storage:"DB: events_queue（断网补发队列，迁移需保序）", events:"—（本旅程即埋点本体）",
+    note:"首刀 S1 搬运完成：golden master 21 组输入输出快照全绿。扇入 12（§3.1）——它先稳，别的旅程埋点对等才有基准。" },
+  { id:12, name:"旧优惠券", pages:["券列表页","券详情页","用券收银台入口"],
+    form:"shell", services:["coupon-api","analytics-collector"],
+    imp:"P2", cx:2, strat:"retire", status:"drop", wave:"—", anchor:"表 D LegacyCoupon 行 · 不迁", owner:"@—",
+    apis:[["GET","/v2/coupon/list","券列表"],["POST","/v2/coupon/verify","券核销"]],
+    storage:"UserDefaults: coupon_cache", events:"coupon_view",
+    note:"流量 <1 次/季（网关日志证据）。建议不迁移：入口导流至客服 FAQ，coupon-api 同步退役（仅此旅程调用，见 §3.1）。退役动作也要登记台账——防止「没人记得为什么还在」。" }
+];
+
+const SERVICES = [
+  { name:"analytics-collector", use:"埋点上报", fanin:"geo",  js:[1,2,3,4,5,6,7,8,9,10,11,12], req:"W1 已稳：S1 搬运 + 新旧双打 3 个月，diff=0 后切流" },
+  { name:"auth-gateway",        use:"登录态 / 令牌", fanin:"geo",  js:[1,2,5,6,7,10], req:"W1 已稳：拆 LoginBridge 反向依赖 + 双 token 过渡" },
+  { name:"order-api",           use:"订单读写", fanin:"domain", js:[5,6], req:"W2：OrderFlow 插件化同片改造；pending_orders 双写对账" },
+  { name:"feed-api",            use:"运营位 / 推荐", fanin:"domain", js:[2,4], req:"W2：随 Home 切片接入，运营位配置协议不动" },
+  { name:"account-api",         use:"账号资料", fanin:"domain", js:[1,10], req:"W2–W3：随 Account 插件化；注销接口保留至旧 Host 退役" },
+  { name:"pay-gateway",         use:"支付", fanin:"domain", js:[5], req:"W2：回调双通道验证；商户配置迁移清单见工程报告" },
+  { name:"push-service",        use:"推送触达", fanin:"domain", js:[7], req:"W1 已稳：PushGateway 治理；新旧 Host 消息对账" },
+  { name:"search-api",          use:"搜索", fanin:"leaf", js:[3], req:"W3：随搜索切片；无协议变更" },
+  { name:"product-api",         use:"商品信息", fanin:"leaf", js:[4], req:"W2：随 ImagePipeline 搬运；低端机价格接口加缓存" },
+  { name:"media-upload",        use:"媒体上传", fanin:"leaf", js:[8], req:"治理保持：协议冻结，plugin 双 Host 消费" },
+  { name:"coupon-api",          use:"旧优惠券", fanin:"retire", js:[12], req:"退役候选：唯一调用方不迁移——W3 下线评审" }
+];
+
+/* ---------- 口径字典 ---------- */
+const FORMS = {
+  shell:  { label:"壳原生",    cls:"p-mut p-o", bar:"shell" },
+  fw:     { label:"自建 fw",   cls:"p-accent" },
+  plugin: { label:"共用 plugin",cls:"p-warn" },
+  legacy: { label:"legacy fw", cls:"p-info" }
+};
+const STRATS = {
+  slice:    { label:"切片迁移",   cls:"p-mut" },
+  pluginize:{ label:"插件化改造", cls:"p-accent" },
+  port:     { label:"搬运",       cls:"p-info" },
+  govern:   { label:"治理保持",   cls:"p-warn" },
+  retire:   { label:"随旧退役",   cls:"p-bad" }
+};
+const STATUS = {
+  todo:   { label:"未启动",   cls:"p-mut p-o",  dot:"st-todo",   stack:"mut"  },
+  design: { label:"方案设计", cls:"p-info",     dot:"st-design", stack:"info" },
+  wip:    { label:"迁移中",   cls:"p-warn",     dot:"st-wip",    stack:"warn" },
+  verify: { label:"验证中",   cls:"p-ok p-o",   dot:"st-verify", stack:"oko"  },
+  done:   { label:"已完成",   cls:"p-ok",       dot:"st-done",   stack:"ok"   },
+  stay:   { label:"保持治理", cls:"p-mut",      dot:"st-stay",   stack:"mut"  },
+  drop:   { label:"不迁移",   cls:"p-bad",      dot:"st-drop",   stack:"bad"  }
+};
+const STATUS_ORDER = ["done","verify","wip","design","todo","stay","drop"];
+const IMP_COLOR = { P0:"p-bad", P1:"p-mut", P2:"p-mut p-o" };
+
+/* ---------- 工具 ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const byId = (id) => JOURNEYS.find(j => j.id === id);
+const cxHtml = (c) => `<span class="cx">${"●".repeat(c)}<span>${"○".repeat(5-c)}</span></span>`;
+const pill = (cls, label) => `<span class="pill ${cls}">${esc(label)}</span>`;
+
+/* ---------- §1 仪表盘（全部由台账派生） ---------- */
+function renderDashboard() {
+  const n = JOURNEYS.length;
+  const pages = JOURNEYS.reduce((a,j) => a + j.pages.length, 0);
+  $("#k-scope").innerHTML = `${n}<small> 旅程 · ${pages} 页面</small>`;
+  const needMigrate = JOURNEYS.filter(j => j.status !== "stay" && j.status !== "drop").length;
+  const finished = JOURNEYS.filter(j => j.status === "done" || j.status === "verify").length;
+  $("#k-prog").innerHTML = `${Math.round(finished/needMigrate*100)}<small>%</small>`;
+  $("#k-prog-sub").textContent = `${finished} / ${needMigrate} 条需迁移旅程已完成或验证中（分母不含保持与退役）`;
+  // 状态堆叠条
+  const counts = {}; STATUS_ORDER.forEach(s => counts[s] = JOURNEYS.filter(j => j.status === s).length);
+  $("#status-stack").innerHTML = STATUS_ORDER.map(s =>
+    counts[s] ? `<i class="${STATUS[s].stack}" style="flex:${counts[s]}" title="${STATUS[s].label} ×${counts[s]}"></i>` : ""
+  ).join("");
+  $("#status-leg").innerHTML = STATUS_ORDER.map(s =>
+    `<span><em style="background:${ {ok:"#3d8f68",oko:"#cfe5d9",warn:"#c98f3d",info:"#6f96b3",mut:"#c9c6bd",bad:"#c26a60"}[STATUS[s].stack] }"></em>${STATUS[s].label} ${counts[s]}</span>`
+  ).join("");
+  // 2.1 形态构成
+  const fc = {}; Object.keys(FORMS).forEach(k => fc[k] = JOURNEYS.filter(j => j.form === k));
+  const pc = (k) => fc[k].reduce((a,j) => a + j.pages.length, 0);
+  $("#bar-shell").textContent  = `${fc.shell.length} 旅程 · ${pc("shell")} 页`;
+  $("#bar-fw").textContent     = `${fc.fw.length} 旅程 · ${pc("fw")} 页`;
+  $("#bar-plugin").textContent = `${fc.plugin.length} 旅程 · ${pc("plugin")} 页`;
+  $("#bar-legacy").textContent = `${fc.legacy.length} 旅程 · ${pc("legacy")} 页`;
+  const base = 42 / (fc.shell.length / n); // 以最大形态为 42% 宽度基准等比缩放
+  [["shell","#bar-shell"],["fw","#bar-fw"],["plugin","#bar-plugin"],["legacy","#bar-legacy"]].forEach(([k, sel]) => {
+    $(sel).parentElement.querySelector(".bar-fill").style.width = (fc[k].length / n * base) + "%";
+  });
+}
+
+/* ---------- §2.2 台账表 ---------- */
+function rowHtml(j) {
+  return `<tr class="is-click" data-id="${j.id}">
+    <td class="n">${j.id}</td>
+    <td><b>${esc(j.name)}</b><br><span style="color:var(--ink-3);font-size:11.5px">▦ ${j.pages.length} 页 · 点击展开截图</span></td>
+    <td>${pill(FORMS[j.form].cls, FORMS[j.form].label)}</td>
+    <td>${j.services.map(s => `<span class="chip">${esc(s)}</span>`).join("")}</td>
+    <td class="n">${pill(IMP_COLOR[j.imp], j.imp)}</td>
+    <td>${cxHtml(j.cx)}</td>
+    <td>${pill(STRATS[j.strat].cls, STRATS[j.strat].label)}</td>
+    <td>${pill(STATUS[j.status].cls, STATUS[j.status].label)}</td>
+    <td style="color:var(--ink-2)">${esc(j.wave)} · ${esc(j.anchor)}</td>
+  </tr>`;
+}
+function renderTable() {
+  const fForm = $("#f-form").value, fSt = $("#f-status").value, fStr = $("#f-strat").value;
+  const q = $("#f-q").value.trim().toLowerCase();
+  const list = JOURNEYS.filter(j =>
+    (!fForm || j.form === fForm) && (!fSt || j.status === fSt) && (!fStr || j.strat === fStr) &&
+    (!q || (j.name + j.services.join() + j.pages.join() + j.anchor).toLowerCase().includes(q))
+  );
+  $("#inv-body").innerHTML = list.map(rowHtml).join("") ||
+    `<tr><td colspan="9" style="color:var(--ink-3)">无匹配旅程——放宽过滤条件。</td></tr>`;
+  $("#count-line").textContent = `显示 ${list.length} / ${JOURNEYS.length} 条旅程`;
+}
+function initFilters() {
+  const opts = (obj) => Object.entries(obj).map(([v,d]) => `<option value="${v}">${d.label}</option>`).join("");
+  $("#f-form").insertAdjacentHTML("beforeend", opts(FORMS));
+  $("#f-status").insertAdjacentHTML("beforeend", opts(STATUS));
+  $("#f-strat").insertAdjacentHTML("beforeend", opts(STRATS));
+  ["f-form","f-status","f-strat"].forEach(id => $("#"+id).addEventListener("change", renderTable));
+  $("#f-q").addEventListener("input", renderTable);
+}
+
+/* ---------- §2.3 四象限 ---------- */
+function renderQuad() {
+  const quad = $("#quad");
+  const yOf = { P0:0.16, P1:0.52, P2:0.86 };
+  const jit = { 1:[0,4], 2:[-4,-3], 4:[5,4], 5:[0,0], 3:[0,0], 6:[0,0], 7:[-4,3], 8:[5,-3], 9:[-5,4], 10:[4,3], 11:[0,0], 12:[-5,-4] };
+  JOURNEYS.forEach(j => {
+    const x = (j.cx - 0.5) / 5 * 100 + (jit[j.id]?.[0] || 0);
+    const y = yOf[j.imp] * 100 + (jit[j.id]?.[1] || 0);
+    const d = document.createElement("button");
+    d.className = "qdot " + STATUS[j.status].dot;
+    d.style.left = x + "%"; d.style.top = y + "%";
+    d.textContent = j.id;
+    d.title = `${j.id} ${j.name} · ${FORMS[j.form].label} · ${STATUS[j.status].label}`;
+    d.addEventListener("click", () => openModal(j.id));
+    quad.appendChild(d);
+  });
+}
+
+/* ---------- §3.1 服务矩阵 ---------- */
+function renderMatrix() {
+  $("#svc-head").innerHTML = `<th>后端服务</th><th>用途</th>` +
+    JOURNEYS.map(j => `<th class="mcell" title="${esc(j.name)}">${j.id}</th>`).join("") +
+    `<th class="n">扇入</th><th>迁移要求（波次）</th>`;
+  $("#svc-body").innerHTML = SERVICES.map(s => {
+    const rowCls = s.fanin === "geo" ? "geo" : (s.fanin === "retire" ? "retire" : "");
+    const tag = s.fanin === "geo" ? ` <span class="pill p-accent">地基</span>` :
+                s.fanin === "retire" ? ` <span class="pill p-bad">退役候选</span>` : "";
+    return `<tr class="${rowCls}">
+      <td><code>${esc(s.name)}</code>${tag}</td>
+      <td>${esc(s.use)}</td>
+      ${JOURNEYS.map(j => `<td class="mcell">${s.js.includes(j.id) ? '<span class="mdot">●</span>' : '<span style="color:var(--line)">·</span>'}</td>`).join("")}
+      <td class="n"><b>${s.js.length}</b></td>
+      <td style="color:var(--ink-2)">${esc(s.req)}</td>
+    </tr>`;
+  }).join("");
+}
+
+/* ---------- 弹层 ---------- */
+function openModal(id) {
+  const j = byId(id);
+  $("#modal").innerHTML = `
+    <div class="mhead">
+      <div>
+        <h3>${j.id} · ${esc(j.name)}</h3>
+        <div class="mpills">
+          ${pill(FORMS[j.form].cls, "形态：" + FORMS[j.form].label)}
+          ${pill(IMP_COLOR[j.imp], "重要性 " + j.imp)}
+          <span class="pill p-mut p-o">复杂度 ${cxHtml(j.cx)}</span>
+          ${pill(STRATS[j.strat].cls, STRATS[j.strat].label)}
+          ${pill(STATUS[j.status].cls, STATUS[j.status].label)}
+        </div>
+      </div>
+      <button class="mclose" id="mclose">关闭 ✕</button>
+    </div>
+    <div class="mgrid">
+      <div>
+        <div class="msec"><p class="t">页面（现状截图 → 迁移期换新旧对比）</p>
+          <div class="shots">${j.pages.map(p => `<div class="shot"><span class="ic"></span><span class="nm">${esc(p)}</span><span class="ph">截图位 shots/${j.id}-${esc(p)}.png</span></div>`).join("")}</div>
+        </div>
+      </div>
+      <div>
+        <div class="msec"><p class="t">API 依赖（抓包 + 代码 + 网关日志三方对账）</p>
+          <div class="tw" style="margin-bottom:0"><table>
+            <thead><tr><th style="width:4rem">方法</th><th>路径</th><th>用途</th></tr></thead>
+            <tbody>${j.apis.map(a => `<tr><td><code>${a[0]}</code></td><td><code>${esc(a[1])}</code></td><td style="color:var(--ink-2)">${esc(a[2])}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </div>
+        <div class="msec"><p class="t">存储与埋点</p>
+          <p style="font-size:12.5px;color:var(--ink-2);margin:0 0 4px"><b>本地存储</b>　${esc(j.storage)}</p>
+          <p style="font-size:12.5px;color:var(--ink-2);margin:0"><b>埋点事件</b>　<code>${esc(j.events)}</code>（迁移期双打对账）</p>
+        </div>
+        <div class="msec"><p class="t">工程锚点</p>
+          <p style="font-size:12.5px;color:var(--ink-2);margin:0">${esc(j.wave)} · ${esc(j.anchor)} · Owner ${esc(j.owner)}</p>
+        </div>
+        <div class="mnote">${esc(j.note)}</div>
+      </div>
+    </div>`;
+  $("#modal-bg").classList.add("open");
+  document.body.style.overflow = "hidden";
+  $("#mclose").addEventListener("click", closeModal);
+}
+function closeModal() {
+  $("#modal-bg").classList.remove("open");
+  document.body.style.overflow = "";
+}
+$("#modal-bg").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+$("#inv-body").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-id]");
+  if (tr) openModal(Number(tr.dataset.id));
+});
+
+/* ---------- 启动 ---------- */
+renderDashboard();
+initFilters();
+renderTable();
+renderQuad();
+renderMatrix();
+</script>
+
+</body>
+</html>

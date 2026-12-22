@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 9 课 · 信任、过夜循环与终课：写出你自己的版本</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 9 课 · 约 25 分钟 · 终课</span>
+  <h1>信任、过夜循环与终课：写出你自己的版本</h1>
+  <p class="lede">最后一课先收束"信任如何变成自动化"：信任阶梯、过夜契约、autopilot 的分离设计、盲测与暂停交接；然后把整门课压进你的产出——<strong>一条 5 行提示词、一份自创 playbook、三条要固化的原则、一张取舍清单</strong>。本课主资源是官方指南的 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md">第 7 章</a> 与 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/09-make-it-yours.md">第 9 章</a>。</p>
+
+  <h2>一、信任阶梯：循环之前先挣到信任</h2>
+  <p>官方第 7 章开门见山："An agent you can trust to verify its own work is an agent you can leave alone with a hard task." 但在把任务交给循环之前，先过四关：</p>
+  <ol>
+    <li><strong>你亲手做过一次，或看过一个 agent 做完</strong>——知道"好"长什么样。</li>
+    <li><strong>agent 有你也会用的工具与信号</strong>：验证技能、profiler、日志。</li>
+    <li><strong>每个阶段都能证明自己的工作，不达标时能让整条线停下来。</strong></li>
+    <li><strong>你读过几份转录本，并把重复失败变成了工具、技能或检查。</strong></li>
+  </ol>
+  <blockquote>"Make the loop autonomous only after all four hold. Until then, run it while you watch."<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md">[guide 07]</a></blockquote>
+  <p>作者把它叫信任曲线/阶梯：从同时盯 1–5 个对话 → 当"人肉中转"（她自嘲 "I was the meat proxy between my agent and Chrome DevTools"）→ 验证技能给 agent 手和眼睛 → 准备好环境（工具、类型、lint）→ 放手让 agent 合并 PR、早上看提交历史。"if you don't have trust and you try to spawn 100 sub agents or cloud agents you're going to quickly find that you're just going to get a ton of slop pull requests."</p>
+
+  <h2>二、过夜契约：七行话，每一行买一样东西</h2>
+  <div class="prompt">/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off &lt;base&gt;.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.</div>
+  <table>
+    <tr><th>这一行</th><th>买到什么</th></tr>
+    <tr><td>"im going to bed."</td><td>会话级 override：停止提问、继续干（对应 Autonomy 的 session overrides）</td></tr>
+    <tr><td>"done means …"</td><td>把目标变成<strong>每轮都能跑</strong>的完成谓词：旧调用方为零、fixture 全过、旧 API 删除</td></tr>
+    <tr><td>"fresh worktree off &lt;base&gt;"</td><td>与其它工作隔离（separate before serializing shared state）</td></tr>
+    <tr><td>"keep a decision log."</td><td>你早上审"决定"而不是翻整晚聊天（show-me-your-work）</td></tr>
+    <tr><td>"don't ask me before committing."</td><td>预先回答它本来会卡住的权限问题（never block on the human）</td></tr>
+    <tr><td>"/loop until done."</td><td>唤醒机制 + 谓词而不是时长（"a duration is not a finish condition"）</td></tr>
+    <tr><td>"if you're truly stuck … stop and write up why."</td><td>退出条件：真死胡同停下写原因，胜过八小时"创造性重新解释目标"</td></tr>
+  </table>
+  <p><strong>循环每轮做什么（autonomous-run playbook）：</strong>先写退出谓词 → 选唤醒方式（事件用 watcher 子代理、长心跳兜底；无事件则固定间隔）→ 每轮最小改动、对谓词验证，推进就提交、没帮助就丢弃（"Belt-and-suspenders that 'might help' gets reverted"）→ 途中发现的支撑性工作（坏技能、相关 bug、flake）自己修并单独开 PR → 每轮用 show-me-your-work 记一行 → 谓词满足才停；<strong>平台期不是停止理由，死胡同要上报，绝不放松谓词宣布胜利</strong>。</p>
+
+  <h2>三、三档自动化与"分权"设计</h2>
+  <table>
+    <tr><th>玩法</th><th>范围</th><th>谁说了算</th><th>关键规则</th></tr>
+    <tr><td><strong>Autonomous run</strong></td><td>一个任务驱动到退出谓词</td><td>你定谓词；agent 自己循环</td><td>每轮最小改动 + 验证 + 记日志；不放松谓词</td></tr>
+    <tr><td><strong>Autopilot-stack</strong></td><td>一批独立 PR 到"已验证且绿"</td><td>你按合并键</td><td>停在 verified 交给你；只有真建立在另一 PR 上才叠栈；每个 loop tick 的提示词都要点名本文件</td></tr>
+    <tr><td><strong>Autopilot-full</strong></td><td>一批独立 PR 一直到合并</td><td>owner 建/修/开 PR；<strong>swarm 验证者</strong>给判决；<strong>根层</strong>会签放松闸门的操作</td><td>一 PR 一 owner；owner 绝不在"你验证过且在其落地主干上测过"之前合并；/loop 1h 审计漂移；操作者喊停零写入</td></tr>
+  </table>
+  <p><strong>分权是重点：</strong>写代码的 owner 想要绿，所以判决不能由它给——<code>autopilot-full</code> 的验证 swarm 从不写代码；任何放松闸门的操作（提预算、加白名单、禁用检查）需要验证者证明 + 根层新会签；被禁用或软失败的检查永远撤下。同样的"作者 ≠ 裁判"出现在 Shipping（独立验证者）、Interrogate（对抗者 + 重跑）、Eval（盲候选 + 另一厂商盲裁判）、Show-me-your-work（另一厂商模型复核）里。这才是"多代理不互相捅死"的底层原因：<strong>不是更聪明的模型，而是可审计的制度。</strong></p>
+
+  <h2>四、Eval：连"提示词改动"也要做实验</h2>
+  <p>官方 Eval playbook 的核心是<strong>观察者效应</strong>：agent 知道自己被评就会变。<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/eval.md">[eval.md]</a></p>
+  <ul class="small">
+    <li><strong>盲测不可协商项：</strong>候选看到的目录/文件/提示词里不能出现 <code>eval, test, judge, experiment, rubric, score, compare, benchmark, candidate, arena</code>；提示词要像有机的用户请求；别诱导它自述用了什么技能/原则/文件；净化目录名；不告诉它存在其他候选；裁判只看净化标签、看不到模型名；成对评审交换 A/B 顺序（翻转算平局）并检查冗长偏置。</li>
+    <li><strong>预登记：</strong>冻结变体、任务、检查、排除规则、晋级阈值；对照未修改组；多部件改动做消融；主观维度 3–6 条 rubric。</li>
+    <li><strong>核查依从：</strong>从转录本确认候选真的打开了变体、对照组没偷看兄弟变体或 git 历史；分数看固定单元 <code>k ≥ 2</code> 次；<strong>亲自读完全部候选输出</strong>，与裁判分歧 = 偏置或 rubric 含糊。</li>
+    <li><strong>一句话：</strong>"A skill edit affects every future session, so test it like the experiment it is."</li>
+  </ul>
+
+  <h2>五、出问题时的两个安全阀</h2>
+  <ul>
+    <li><strong>Pause safely：</strong>只在明确要求时触发（"keep going"/"going to bed"/"don't stop" <strong>不</strong>触发）。停在安全边界（做完或退出当前原子步骤，取消嵌套子代理，不开始新事）→ 不做不可逆动作 → <code>wip:</code> 提交保住未提交改动（树坏在正文写一行）→ 把恢复笔记写到上下文之外（意图、进度、已验证项、当前状态、下一步、关键文件、坑；有 trail 就指向它）。</li>
+    <li><strong>Session pickup：</strong>接手别人（或上周的自己）的在途工作：找到 trail → 重建操作状态（分支/worktree/已落地/未完成 todo/决策）→ diff 已完成与待办，命名恢复点，<strong>不重做已完成工作</strong> → 路由剩余工作 → 在真实产物上对照原始目标验证继承的声明（前人自述不是证明）。</li>
+  </ul>
+  <p><strong>什么时候别用 pstack：</strong>小而显然的修改（耗 token，官方直说不要）；没有客观对错标准的纯审美任务；没有验证手段的领域（信任无法建立）；以及当模型已经天生会做这些流程时——作者自己说 pstack 是"正在消失的插件"。</p>
+
+  <h2>六、终课作业：写出你自己的版本</h2>
+  <p>不需要装 pstack。找一件你这周真实要做的事，完成下面四项；完成后用自评表检查。可以发给我（你的老师）逐条反馈。</p>
+
+  <div class="card">
+    <h4>作业 1 · 一条 5 行提示词（自己的任务）</h4>
+    <pre class="prompt">目标：&lt;哪坏了 / 你要什么&gt;
+线索：&lt;症状 / 复现步骤 / 日志 / 任务 id / 链接&gt;
+约束：&lt;repro first / don't change any code yet / 零行为变化 / 先让我审&gt;
+完成检查：&lt;能判通过或失败的检查&gt;
+要看的证据：&lt;真实命令输出 / 视频 / 前后数字 / 存下的值&gt;</pre>
+    <p class="small"><strong>自评：</strong>☐ 五要素齐 ☐ 没写怎么做 ☐ 没列技能/步骤 ☐ 没写原因猜测 ☐ 完成检查可判通过/失败 ☐ 证据具体到可查 ☐ 加了一句 <code>be empirical</code> 或同等要求。</p>
+  </div>
+
+  <div class="card">
+    <h4>作业 2 · 为你的一个高频任务写一份 playbook</h4>
+    <pre class="prompt">### &lt;任务类型名&gt;
+
+**You own &lt;主对话亲自负责、不可下放的那件事&gt;.**
+
+&lt;一两句理念或消歧：这个剧本只管什么、不管什么、和相邻剧本的边界&gt;
+
+1. &lt;闸门 1：先拿到什么既成事实？怎么拿到？没过怎么办？&gt;
+2. &lt;闸门 2：...&gt;
+3. &lt;闸门 3：...&gt;
+4. &lt;收尾：提交/交付/PR&gt;
+
+**Reply:** &lt;回复必须交出的证据；没有它就不算完成&gt;</pre>
+    <p class="small"><strong>自评：</strong>☐ 所有权句是一句加粗的 "You own …" ☐ 第一个动作是先确定一个<strong>已存在的事实</strong>（复现/基线/契约/快照），不是"写代码" ☐ 每步有可判定的结果 ☐ 写了在判断点要喊的原则名或工具（可自创原则名）☐ 跳步时要求写 <code>skip: 原因</code> ☐ 末尾有 <code>**Reply:**</code> 证据契约 ☐ 全文 ≤ 30 行，删掉了所有不改变决定的句子。</p>
+  </div>
+
+  <div class="card">
+    <h4>作业 3 · 选三条要固化的原则，各写一句"纠偏台词"</h4>
+    <table>
+      <tr><th>原则名（固定英文名）</th><th>它拦住我的 agent 的哪种反复行为</th><th>我的一句话纠偏</th></tr>
+      <tr><td>例：Prove It Works</td><td>拿"构建通过"当完成</td><td><code>apply prove it works. run the real command and paste the output.</code></td></tr>
+      <tr><td>1.</td><td></td><td></td></tr>
+      <tr><td>2.</td><td></td><td></td></tr>
+      <tr><td>3.</td><td></td><td></td></tr>
+    </table>
+    <p class="small"><strong>自评：</strong>☐ 每条对应你亲眼见过的重复行为 ☐ 台词是"原则名 + 要看到的结果" ☐ 说明这条原则改变了哪个具体决定。</p>
+  </div>
+
+  <div class="card">
+    <h4>作业 4 · 取舍清单：从 pstack 抄什么 / 不抄什么 / 第一步</h4>
+    <table>
+      <tr><th>现在就要抄的（≤5 条）</th><th>暂不抄的（及原因：成本 / 宿主 / 阶段未到）</th></tr>
+      <tr><td>1.<br>2.<br>3.</td><td>1.<br>2.<br>3.</td></tr>
+    </table>
+    <p class="small"><strong>可选加分：</strong>拿你仓库里的一份 AGENTS.md / 规则文件，按 <code>/no-prose</code> 第 1 步做一次盘点——把每条主张分成"复述代码（删）/ 可机械强制（变 lint/类型/测试后删）/ 判断类（够短才留）"，数一数能删掉几行。</p>
+    <p class="small"><strong>自评：</strong>☐ 抄的条目都是"不装 pstack 也能用"的思想或模板 ☐ 暂不抄的都写了具体原因 ☐ 有一个你下周就能做的第一步（比如"给下一个 bug 提示词加 repro first 与前后输出"）。</p>
+  </div>
+
+  <h2>七、课程收束：五句话带走</h2>
+  <ol class="takeaways">
+    <li><strong>想快，先深。</strong>先让一个 agent 可验证、可信任，再谈并行；信任来自验证与环境，不来自多开。</li>
+    <li><strong>流程不进提示词，进 Playbook。</strong>提示词只写目标、完成检查、证据、线索与约束；步骤由剧本供应、原文抄进 todo、跳步留痕、末尾交 <code>Reply</code> 证据。</li>
+    <li><strong>先钉事实，再动东西。</strong>复现、基线、行为契约、视觉基线、冻结 harness——每类工作开头都是拿到一个已存在的事实。</li>
+    <li><strong>能编码的别写成散文。</strong>规则文字要证明自己配得上上下文；重复两次的错误变成架构/类型/lint/测试；原则短到可以用一个名字纠偏。</li>
+    <li><strong>学思想，不迷信命令。</strong>模型越强，说明越短；pstack 是"正在消失的插件"，留下的是方法：证据、实验、分权、词汇、减法。</li>
+  </ol>
+
+  <h2>小测：结课检索</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md">guide 07 · Run work while you sleep</a> 与 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/09-make-it-yours.md">guide 09 · Make it yours</a>（共约 15 分钟）。想把"逐个提示词"再翻一遍：<a href="../reference/0002-playbook-handbook.html">Playbook 手册</a> · <a href="../reference/0003-prompt-atlas-skills.html">提示词图谱</a> · <a href="../reference/0004-principles-24.html">24 原则卡片</a> · <a href="../reference/0005-lauren-prompts-decoded.html">公开提示词解码</a> · <a href="../reference/0006-glossary.html">术语速查</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问 · 课后怎么继续。</strong>我就是你的老师。你回来后可以：① 把终课四项作业发来逐条反馈；② 挑一个你真实的工作流，我们一起按 <code>/figure-it-out</code> 的五阶段设计一份 playbook；③ 核对 pstack 新版（更新很快）看作者又删了什么、为什么删；④ 用 <code>/no-prose</code> 的逻辑给你的仓库规则文字做一次瘦身。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>课程完结</h3>
+    <p>9 课全部完成。回到 <a href="../README.md">课程目录</a> 可以重新安排复习；间隔 1 天、3 天、7 天各回来重做一次各课小测中的错题——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 9 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "在把一个任务交给自动循环之前，官方指南列出的前提不包括下面哪一条？",
+    "options": [
+      "你亲手做或看过 agent 做过一次",
+      "它有你也会用的验证工具和信号",
+      "你已经给 agent 配了最贵的模型",
+      "你已把重复失败变成工具或检查"
+    ],
+    "answer": 2,
+    "explain": "四关：做过/看过；有工具与信号；每阶段能自证并停线；读过转录本并把重复失败变成工具、技能或检查。\"Make the loop autonomous only after all four hold.\""
+  },
+  {
+    "q": "过夜契约里 \"done means zero old callers, all parser fixtures pass, old api deleted\" 的作用是：",
+    "options": [
+      "把目标变成每轮能跑的谓词",
+      "给模型一个大概的努力方向",
+      "限定代理只能连续运行四小时",
+      "说明作者偏好的代码风格"
+    ],
+    "answer": 0,
+    "explain": "完成谓词可以每轮检查（旧调用方数、fixture、旧 API 是否存在）；\"a duration is not a finish condition\"。"
+  },
+  {
+    "q": "在 Autopilot-full 的分权设计中，写代码的 PR owner 为什么不能自己宣布验证通过？",
+    "options": [
+      "写代码的代理模型能力不够强",
+      "写代码的代理没有权限运行测试",
+      "写代码的代理时间全用在编码",
+      "作者自己想要绿，须由非作者判决"
+    ],
+    "answer": 3,
+    "explain": "\"You own the verdicts, never the PRs ... nothing merges until your swarm, which never wrote the code, has proven the code that lands.\" 同理，放松闸门需要验证者证明 + 根层会签。"
+  },
+  {
+    "q": "Eval playbook 那么多\"盲测\"规则，核心防范的失败模式是：",
+    "options": [
+      "模型推理速度太慢了",
+      "观察者效应让代理知道被评",
+      "评测量表太长没人愿意填",
+      "种子提交无法被复现出来"
+    ],
+    "answer": 1,
+    "explain": "\"The Eval playbook is built around one failure mode, the observer effect. An agent that knows it's being evaluated behaves differently.\" 所以净化目录、有机提示词、盲裁判、查转录本。"
+  },
+  {
+    "q": "当用户说 \"keep going\" 或 \"going to bed\" 时，Pause safely 剧本会怎么反应？",
+    "options": [
+      "立即暂停并写下恢复笔记",
+      "提交一个 wip 提交后停下",
+      "不触发暂停，继续推进任务",
+      "取消所有子代理并等待指令"
+    ],
+    "answer": 2,
+    "explain": "Pause safely \"is explicit only. On 'keep going', 'going to bed, keep going', or 'don't stop', do not pause.\" 只有明确要求暂停才走暂停流程。"
+  },
+  {
+    "q": "作者说 \"pstack is a disappearing plugin\"，一门课学完最该留下的是什么？",
+    "options": [
+      "可迁移的方法与判断",
+      "六十个命令的完整背诵表",
+      "全部模型名称的完整清单",
+      "一套永不修改的规则文档"
+    ],
+    "answer": 0,
+    "explain": "模型越强说明越短、原则与通用流程最耐久。带走的是：证据契约、闸门、实验、分权、词汇、减法——以及随时可删的勇气。"
+  }
+]);
+</script>
+</body>
+</html>

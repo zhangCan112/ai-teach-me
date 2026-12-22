@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课 · pstack 是什么：想快，先深</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 1 课 · 约 15 分钟</span>
+  <h1>pstack 是什么：想快，先深</h1>
+  <p class="lede">先建立地图。学完这一课，你应当能在 60 秒内向别人讲清：<strong>pstack 解决什么问题、它的核心命题是什么、由哪五层组成、以及它明确不是什么。</strong></p>
+
+  <div class="callout">
+    <p><strong>先校正两个名字。</strong>你说的"土豆岛姐"就是<strong>土豆姐</strong> Lauren Tan（<a href="https://x.com/poteto">@poteto</a>）：React 核心团队 / React Compiler，曾在 Meta、Netflix、Cursor 写代码，README 里自称 "i've worked with millions of lines of code at Meta, Netflix, and Cursor"。"Piecebag"在 pstack 和她的 noodle 仓库里都搜不到；按发音与上下文，它指 pstack 的 <strong>Playbook（剧本）</strong>——第 2 课专讲。</p>
+  </div>
+
+  <h2>一、它要解决的问题：二十个 slop 艺术家</h2>
+  <p>README 开头几句就是全部立场：<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/README.md">[README · 查阅 2026-12-18]</a></p>
+  <blockquote>"there's a growing sense that ai writes too much slop code. i agree. i don't want to ship like a team of twenty slop artists. throughput without quality is not a goal i aspire to. <strong>if you want to go fast, go deep first.</strong>"</blockquote>
+  <p>翻译成白话：AI 写代码很快，但快出来的常常是"糊弄代码"（slop）——打补丁、没跑过就汇报完成、注释糊弄、顺手加抽象。同时开二十个 agent 只会让糊弄的速度乘以二十。所以 pstack 的第一目标不是让 AI 写得更多，而是<strong>写得更少、更对、每一步都能拿出证据</strong>。作者的说法是："the goal is not to maximize loc, in fact it's the opposite. pstack helps you write less, but higher quality code."</p>
+
+  <div class="callout">
+    <p><strong>一句话记住：</strong>先对<strong>一个</strong> agent 建立深度信任（它能验证自己的工作、拿得出证据），然后才谈并行——"pstack gives you fearless parallelism."</p>
+  </div>
+
+  <h2>二、它是什么：一套纯 Markdown 的技能包</h2>
+  <table>
+    <tr><th>项</th><th>事实（v0.15.51，2026-12-18 核对）</th></tr>
+    <tr><td>作者 / 协议</td><td>Lauren Tan（poteto）/ MIT</td></tr>
+    <tr><td>在哪</td><td>上游 <code>github.com/cursor/plugins/tree/main/pstack</code>；跨宿主镜像 <code>backnotprop/pstack</code>（<code>npx skills add backnotprop/pstack</code>）</td></tr>
+    <tr><td>形态</td><td>一个文件夹的纯 Markdown Agent Skills（<code>skills/&lt;name&gt;/SKILL.md</code>）</td></tr>
+    <tr><td>装法</td><td>Cursor：<code>/add-plugin pstack</code>；Claude Code：<code>/plugin marketplace add cursor/plugins</code> → <code>/plugin install pstack@cursor-plugins</code>（命令加 <code>/pstack:</code> 前缀）</td></tr>
+    <tr><td>第一步</td><td><code>/setup-pstack</code>（选预算与各角色模型）→ 之后凡是要严谨的活就加 <code>/poteto-mode</code></td></tr>
+  </table>
+
+  <h3>数字（带版本戳）</h3>
+  <table>
+    <tr><th>组成</th><th>数量</th><th>是什么</th></tr>
+    <tr><td>技能目录</td><td><strong>60</strong></td><td>24 个 <code>principle-*</code>（原则）+ 36 个功能技能（含入口 <code>poteto-mode</code>、<code>setup-pstack</code>、<code>poteto-help</code>）</td></tr>
+    <tr><td>禁止模型自动调用</td><td><strong>59 / 60</strong></td><td><code>disable-model-invocation: true</code>；只有 <code>setup-pstack</code> 例外。其余只能你打 <code>/name</code>，或路由器显式读文件</td></tr>
+    <tr><td>Playbook</td><td><strong>22</strong></td><td><code>skills/poteto-mode/playbooks/*.md</code>：按任务种类的步骤清单，不是 slash 命令</td></tr>
+    <tr><td>子代理提示词</td><td><strong>2</strong></td><td><code>poteto-agent</code>（委派工人）、<code>comment-sicko</code>（厌注释评论家）</td></tr>
+    <tr><td>官方指南</td><td><strong>10 章</strong></td><td><code>docs/guide/</code>，从 setup 到配方与坑</td></tr>
+    <tr><td>附带</td><td>1 + 1</td><td><code>worker.md</code>（工人开场必读 11 行）；<code>automations/benny/</code>（休眠的 Cursor 专有自动化）</td></tr>
+  </table>
+  <p class="small">外部文章里的 47、51、58、59 等数字来自不同版本或不同数法（含不含原则、含不含入口）。记结构比记数字有用。</p>
+
+  <h2>三、五层结构：从你的请求到证据</h2>
+  <pre class="prompt">你的请求：/poteto-mode 目标 + 可判定的完成检查 + 要看的证据 + 已知线索 + 真实约束
+   │
+   ▼
+① Router        skills/poteto-mode/SKILL.md
+                 唯一常驻上下文：原则索引、Non-negotiables、Autonomy、Subagents、回复写法
+   │  匹配 22 个 playbook 之一；都不合适 → /figure-it-out
+   ▼
+② Playbook      playbooks/&lt;title&gt;.md
+                 所有权宣言 → 闸门步骤 → **Reply:** 证据契约
+   │  步骤原文抄进 todo；跳过的步骤保留并写 skip: 原因
+   ▼
+③ Workflow skill  按步骤触发：how / why / architect / arena / swarm / interrogate /
+                   tdd / benchmark-checklist / unslop / verify-* / correct ...
+   ▼
+④ Principle     24 条单规则技能，用名字纠偏；回复点名它改变了哪个决定
+   ▼
+⑤ Subagent      poteto-agent（先读完 poteto-mode 才动手）+ comment-sicko
+                 所有被派出 agent 的 kickoff 第一行：Read &lt;path&gt;/worker.md before anything else.
+   │
+   ▼
+主对话：审 diff、对真实产物验证、写自己的总结 → 回复带证据与原则 → Opening a PR</pre>
+
+  <p><strong>为什么 59/60 个技能要禁止模型自动调用？</strong>如果每个技能的描述都可能被模型自己触发，流程就不可预测。pstack 把触发权收回到两条路：你打 <code>/name</code>，或者正在运行的技能显式读取另一个技能文件。这样装了一整套技能，不调用时也不会自己乱跑。</p>
+
+  <h2>四、一次请求的完整旅程</h2>
+  <p>看官方指南里的一条示例请求：<code>/poteto-mode the export writes duplicate rows when a retry lands mid-run. repro first, then fix and verify.</code><a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/README.md">[guide README]</a></p>
+  <ol>
+    <li>路由器读原则索引，把这句匹配到 <strong>Bug fix</strong> playbook。</li>
+    <li>把 Bug fix 的 6 步<strong>原样</strong>抄进 todo，然后按步骤走：亲手复现 → 二分找根因（拿运行时证据）→ 跨边界先 <code>architect</code> 再委派修复 → 同界面验证原始复现通过 → 失败复现提交排在修复前 → Opening a PR。</li>
+    <li>主对话不自己闷头写：子代理（<code>poteto-agent</code>）干活，主对话审 diff、验证、负责。</li>
+    <li>最终回复必须交出证据（"paste failing-then-passing repro output verbatim"）、点名影响决策的原则；文字过 <code>/unslop</code>。</li>
+  </ol>
+  <p>注意：这条链上每一步的"证据"都是<strong>可检验的产物</strong>——复现输出、测试先红后绿、diff、PR 链接。流程就是靠这些产物咬合起来的。</p>
+
+  <h2>五、它明确不是什么</h2>
+  <table>
+    <tr><th>误解</th><th>实际</th></tr>
+    <tr><td>多开 agent 的并行模板</td><td>先让你把<strong>一个</strong> agent 用深、用可信，再谈并行；并行只是信任的利息</td></tr>
+    <tr><td>一大本提示词规则</td><td>原则只有 10–20 行；大多数技能按需读取；作者说 pstack 是"正在消失的插件"，会越缩越小</td></tr>
+    <tr><td>代码框架 / harness</td><td>纯 Markdown；强制力来自流程契约与证据，不像 dsh 那样由运行时强制执行</td></tr>
+    <tr><td>带 planning 技能</td><td>故意没有："i don't believe in planning. the best spec is code."</td></tr>
+    <tr><td>Linux 的 <code>pstack</code> 命令</td><td>毫无关系，只是同名</td></tr>
+  </table>
+
+  <h2>六、放进你已经学过的两门课里</h2>
+  <table>
+    <tr><th></th><th>dsh（你学过的）</th><th>gstack（你学过的）</th><th>pstack（本课）</th></tr>
+    <tr><td>本质</td><td>可编程 harness：TS 代码，一切皆插件</td><td>虚拟工程团队的 slash 命令流程</td><td>工程纪律的 Agent Skill 包</td></tr>
+    <tr><td>入口</td><td>注册服务与事件</td><td>分角色命令（/review、/qa、/ship）</td><td>唯一入口 <code>/poteto-mode</code>，其余按需路由</td></tr>
+    <tr><td>核心单元</td><td>插件 / 服务键 / 事件</td><td>角色 + 冲刺文件</td><td>Playbook（步骤）+ 原则（判断）+ 证据契约</td></tr>
+    <tr><td>强制力</td><td>运行时：注册即生效、可逆</td><td>流程契约（如 READY 块）</td><td>可判定的闸门 + 独立裁判 + 文字纪律</td></tr>
+  </table>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>pstack 是土豆姐 Lauren Tan 的纯 Markdown 技能包（MIT，v0.15.51 共 60 个技能 = 24 原则 + 36 功能技能、22 个 playbook、2 个子代理）。</li>
+    <li>核心命题：想快先深；少写但写对；先信任一个 agent 再并行；能变成检查的就别写成散文。</li>
+    <li>五层：Router（<code>/poteto-mode</code>）→ Playbook（步骤 + 证据契约）→ Workflow skill → Principle → Subagent + worker.md。59/60 个技能禁止模型自动调用。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/README.md">pstack README</a>（约 15 分钟）。重点读三段：开头的 "if you want to go fast, go deep first"、the twenty-two playbooks 表、以及 "why are there no planning skills?"。想再看全局，翻 <a href="../reference/0001-pstack-handbook.html">学习文档总纲</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：任何术语不懂、想知道某个文件原文、或者想聊怎么把 pstack 的思路用到你自己的工作里，直接说，不用攒着。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 2 课 · Playbook 思路（核心）</strong>：为什么流程不写在你的提示词里？一个 playbook 由哪四部分组成？<code>bug-fix.md</code> 如何用一句所有权、六道闸门和一行证据契约把"修 bug"变成科学实验？以及支撑整套系统的十条设计动作。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 1 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "pstack 对\"AI 写的代码太多太烂\"给出的核心解法是：",
+    "options": [
+      "换上更强的模型再多开几个",
+      "先深用一个可信代理再并行",
+      "禁止代理写代码只做评审",
+      "用更长的规则文档约束代理"
+    ],
+    "answer": 1,
+    "explain": "\"if you want to go fast, go deep first.\" 先让一个 agent 写出可验证、可信任的代码，再谈并行（fearless parallelism）。<a href=\"https://github.com/cursor/plugins/blob/main/pstack/README.md\">README</a>"
+  },
+  {
+    "q": "pstack 里的 22 个 Playbook 本质上是：",
+    "options": [
+      "二十二个独立斜杠命令",
+      "二十二个子代理配置文件",
+      "按任务种类的步骤清单",
+      "二十二份架构设计模板"
+    ],
+    "answer": 2,
+    "explain": "Playbook 是 <code>skills/poteto-mode/playbooks/*.md</code> 里的步骤清单，不是 slash 命令；由路由器按任务匹配，步骤原文抄进 todo。"
+  },
+  {
+    "q": "60 个技能目录中，只有哪一个没有被设成\"禁止模型自动调用\"？",
+    "options": [
+      "总入口路由的那个技能",
+      "配置向导那个技能",
+      "复述目标那个技能",
+      "生成验证那个技能"
+    ],
+    "answer": 1,
+    "explain": "59 个技能都有 <code>disable-model-invocation: true</code>，唯一例外是 <code>setup-pstack</code>：用户提到配置或预算时它可以被加载。<a href=\"https://github.com/cursor/plugins/blob/main/pstack/skills/setup-pstack/SKILL.md\">setup-pstack/SKILL.md</a>。选项分别对应 <code>/poteto-mode</code>、<code>/setup-pstack</code>、<code>/in-your-own-words</code>、<code>/create-verification-skill</code>。"
+  },
+  {
+    "q": "关于 pstack 的\"规划观\"，作者在 README 里明确说的是：",
+    "options": [
+      "最好的规格就是代码本身",
+      "每个任务都必须先写计划",
+      "计划越抽象越能防跑偏",
+      "规划技能是整套的核心"
+    ],
+    "answer": 0,
+    "explain": "\"personally, i don't believe in planning. the best spec is code.\" 需要计划时走 multi-phase-plan，但要先做原型再写计划。"
+  },
+  {
+    "q": "pstack 与 dsh 这类\"可编程 harness\"最根本的区别是：",
+    "options": [
+      "它运行起来速度更快",
+      "它需要额外付费使用",
+      "它是纯文本的纪律包",
+      "它不支持多代理并行"
+    ],
+    "answer": 2,
+    "explain": "pstack 全部是 Markdown 技能，跑在现有 agent 之上，没有代码级强制；dsh 则用 TypeScript 插件、服务键与运行时强制。 pstack 是纯 Markdown 技能包，没有代码级强制；dsh 才是 TypeScript 插件 + 运行时强制。"
+  }
+]);
+</script>
+</body>
+</html>

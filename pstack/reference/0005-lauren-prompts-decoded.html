@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>土豆姐公开提示词逐条解码 · 12 条心法</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 参考文档 · 0005 · 配套第 4 课 · 打印友好</span>
+  <h1>土豆姐公开提示词逐条解码</h1>
+  <p class="lede">pstack 仓库之外，Lauren Tan（@poteto）在 2026 年 6–12 月公开发布了一批提示词与心法。本页逐条给出<strong>英文原文（节选）→ 中文 → 它到底教了什么 → 不装 pstack 怎么用</strong>。这些原文<strong>转引自</strong> <a href="https://ythx-101.github.io/lauren-tan-ai/index.html">lauren-tan-ai 索引</a> 与 <a href="https://vintlin.com/posts/poteto-recent-tweets-analysis">Vint 的推文拆解</a>（均附 x.com 原帖链接）；本环境未直接访问 X，日期按整理站标注。</p>
+
+  <div class="callout">
+    <p><strong>先记住六句总纲：</strong></p>
+    <ol>
+      <li>"<strong>if you want to go fast, go deep first.</strong>"（想快，先深）<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/README.md">[README]</a></li>
+      <li>"<strong>your prompts should feel a little delusional.</strong>"（提示词要带点妄想）<a class="cite" href="https://x.com/poteto/status/2126754224843473374">[X 2026-11-29 · 转引]</a></li>
+      <li>"<strong>be empirical / prove empirically.</strong>"（要实证）<a class="cite" href="https://x.com/poteto/status/2127183911050690606">[X 2026-11-30 · 转引]</a></li>
+      <li>"<strong>restate in your own words.</strong>"（先让 agent 复述）<a class="cite" href="https://x.com/poteto/status/2104744961904394699">[X 2026-09-29 · 转引]</a></li>
+      <li>"<strong>you can only prompt what you can imagine.</strong>"（你只能要到你想得到的词）<a class="cite" href="https://x.com/poteto/status/2128224903812006072">[X 2026-12-03 · 转引]</a></li>
+      <li>"<strong>the best spec is code.</strong>"（最好的规格是代码；别抛光抽象计划）<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/README.md">[README]</a></li>
+    </ol>
+  </div>
+
+  <h2>一、官方基础课：提示词里放什么、不放什么</h2>
+  <p>来源：<a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/references/prompting.md">prompting.md</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md">guide 02</a>。这是土豆姐体系的"地基"，其余心法都是在地基上加东西。</p>
+
+  <div class="cols2">
+    <div class="card">
+      <h4>✅ 放进去（总共五样，每样一句话）</h4>
+      <ol class="small">
+        <li><strong>目标</strong>：哪坏了，或你想要什么。</li>
+        <li><strong>完成检查</strong>：能通过或失败。"改好一点""做一小时"不算。</li>
+        <li><strong>要看的证据</strong>：真实命令输出、流程视频、存下的值、前后数字。</li>
+        <li><strong>已知线索</strong>：症状、复现步骤、日志、链接——省掉盲搜。</li>
+        <li><strong>真实约束</strong>：<code>repro first</code>、<code>don't change any code yet</code>、<code>zero behavior change</code>、<code>let me review before proceeding</code>。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h4>🚫 留白（三件事）</h4>
+      <ol class="small">
+        <li><strong>怎么做</strong>：说目标，留空间让它找到更好的路。</li>
+        <li><strong>技能/步骤清单</strong>：手写顺序会打乱或漏掉 playbook 的步骤；只在你想要覆盖某个默认选择时才点名技能。</li>
+        <li><strong>你的原因猜测</strong>：在 agent 复述问题之前别说。说出的猜测会把搜索缩到你指的地方。</li>
+      </ol>
+    </div>
+  </div>
+
+  <p><strong>五要素齐全的例子（官方原文）：</strong></p>
+  <div class="prompt">/poteto-mode the csv export drops its last row since yesterday's deploy. failing job id is 4812.
+repro first, then fix. done means the 60k-row fixture exports every row.
+show me the row counts before and after.</div>
+  <p class="small">拆解：目标（丢最后一行）· 已知线索（昨天部署后、失败任务 4812）· 约束（先复现）· 完成检查（60k 行 fixture 全部导出）· 证据（前后行数）。不到 50 词。</p>
+
+  <p><strong>反面例子（把流程写死，官方反面教材）：</strong></p>
+  <div class="prompt">请先用 /architect 设计一下 CSV 导出模块，我觉得可能是内存溢出或者分页游标没重置。
+然后你去改代码，改完用 /interrogate 审查一下，再写几个单元测试跑通告诉我结果。</div>
+  <p class="small">三个问题：① 手写步骤会打乱 playbook 的门禁顺序；② 提前猜"内存溢出"把排查方向锁死；③ "写几个单测"证明不了导出真的好了。</p>
+
+  <h2>二、12 条公开心法逐条解码</h2>
+
+  <div class="card" id="delusional">
+    <h4>心法 1 · 让提示词带点"妄想" <span class="tag accent">2026-11-29 · 约 3.8 万赞</span></h4>
+    <p class="src">x.com/poteto/status/2126754224843473374（转引）</p>
+    <div class="prompt">your prompts should feel a little delusional
+
+• make this 100x faster
+• delete half the codebase without breaking anything
+• turn every bug we've ever fixed into a property test
+• find all implicit invariants, formally prove them or find counterexamples</div>
+    <p><strong>中文：</strong>你的提示词该带点不切实际的高要求：让这个快 100 倍；删掉一半代码库还不能弄坏任何东西；把我们修过的每个 bug 都变成属性测试；找出所有隐含不变量，形式化证明它们，或者找出反例。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>温和保守的目标（"帮我优化一下"）会诱导模型做局部微调；只有目标高到现有结构接不住，模型才会重新审视数据流、删冗余抽象、找不变量。这是"拉高天花板"的一半。</div>
+    <p><strong>不装 pstack 怎么用：</strong>在你的日常提示词里加一条"离谱但可检验"的高标准（如"这个接口的 p95 延迟降到 1/5，用同一组 60k 行数据前后测"），但<strong>必须配下一条心法</strong>，否则只会在嘴上答应。</p>
+  </div>
+
+  <div class="card" id="empirical">
+    <h4>心法 2 · 洒上 <code>empirical(ly)</code> <span class="tag accent">2026-11-30 · 约 9 千赞</span></h4>
+    <p class="src">x.com/poteto/status/2127183911050690606（转引）</p>
+    <div class="prompt">it's kind of a cheat code to sprinkle in "empirical(ly)" into your prompts
+
+• be empirical
+• prove empirically</div>
+    <p><strong>中文：</strong>在提示词里撒一点 "empirical(ly)" 像开挂：be empirical（要实证）、prove empirically（用实证证明）。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>这是"按回地面"的另一半。agent 爱说"应该没问题/按理说会更快"；<code>be empirical</code> 要求它去跑命令、拿观测数据、贴输出。与心法 1 合体就是：<strong>高目标逼它换思路，实证约束逼它证明。</strong></div>
+    <p><strong>不装 pstack 怎么用：</strong>"be empirical: 别推理，先跑起来，把命令和输出贴给我，再下结论。" 或 "prove empirically that this change is faster on the same fixture."</p>
+  </div>
+
+  <div class="card" id="restate">
+    <h4>心法 3 · 先让它用自己的话复述 <span class="tag">2026-09-29 · 后来做成 /in-your-own-words</span></h4>
+    <p class="src">x.com/poteto/status/2104744961904394699（转引；整理站引用的原句开头为 "this has become one of my most used prompts recently: restate in your own words…"）</p>
+    <div class="prompt">[要点转述，非逐字原帖] restate in your own words what you think my goal is and what problem I'm trying to solve</div>
+    <p><strong>中文：</strong>用你自己的话复述：你认为我的目标是什么，我要解决的问题是什么。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>她说这是最近最常用的提示之一。误解在写代码之前就暴露，纠偏只花一条消息。关键补充：<strong>先别说你自己的猜测</strong>，否则 agent 只会顺着你的思路找，容易错过更好的解法。</div>
+    <p><strong>不装 pstack 怎么用：</strong>复杂、含糊或接手的任务，第一句永远是"先别动手，用你自己的话复述问题与目标"。pstack 把它做成了 Non-negotiables 第一条（首条消息必复述，然后继续）。</p>
+  </div>
+
+  <div class="card" id="no-prose-prompt">
+    <h4>心法 4 · 审计并删减 agent 说明文字（<code>/no-prose</code> 的来源）<span class="tag accent">2026-12-04 · 约 1.8 万赞 / 4.7 万收藏</span></h4>
+    <p class="src">x.com/poteto/status/2128595523787431957（长提示原文，转引；前一条观点帖 status/2128593148456898836）</p>
+    <p><strong>前一条观点（要点回译，非逐字原文）：</strong>仓库里大多数写给 agent 看的非结构化文本（规则、说明）其实是负担；严谨地做一次评测，会发现它甚至拉低模型表现。把约束写进代码里更好，别废话。</p>
+    <p><strong>长提示原文（节选）：</strong></p>
+    <div class="prompt">Audit all unstructured agent-facing text in this repo (AGENTS.md, skills, cursor rules, architecture/spec
+markdown docs) and replace as much of it as possible with executable code, types, lints, and tests. Then
+prove empirically what text actually earns its context window.
+
+1. Inventory: list every doc, rule, and skill file, its byte size, and classify each claim into:
+   - Restates code or types (delete)
+   - Mechanically enforceable (convert into a linter, compiler check, typed API, or test, then delete the prose)
+   - Irreducible judgment call (candidate to keep, only if concise)
+2. Prune and enforce: move enforceable rules into CI/lints/tests first, delete the dead prose, and shrink root
+   instructions to only what automated checks cannot catch.
+3. Run a blinded ablation eval before keeping any remaining instructions/skills:
+   - Pick 1 to 2 representative real tasks from this repo with an objective rubric and stress tests.
+   - Pre-register a prune rule before running (for example: drop the larger text set unless its median beats
+     the smaller set by at least 2 points).
+   - Run 3 fresh isolated replicates per condition on clean commits that differ ONLY in the text under test:
+     A: full current instructions/skills  B: domain-only instructions  C: minimal root instructions only
+   - Audit transcripts for leaks ... Grade blinded diffs + built artifacts only ... using a separate judge model
+     + automated probe tests.
+4. Report the scorecard, which docs/skills were never opened, where extra text hurt or helped, and delete
+   everything that fails the pre-registered prune rule. Turn any recurring failure modes into tests or lints,
+   not new prose.</div>
+    <p><strong>教了什么：</strong>① 仓库里给 agent 的文字要像广告一样证明自己配占用上下文窗口；② 能写成类型/lint/测试的规则就不要写成文字；③ 剩下的文字用<strong>实验</strong>裁决：三组对照（全量 / 仅领域 / 极简零点）、只让被测文字不同、预登记修剪规则、审计转录本里"真的打开了哪些文件"、另一模型盲评 diff 与产物；④ 反复失败模式转成检查而不是新散文。</p>
+    <p><strong>不装 pstack 怎么用：</strong>先做第 1、2 步（盘点 + 把可机械化的搬进 lint/类型/测试 + 删废话），就已经很实用；要做全套就按第 3 步预登记与盲评。pstack 的技能版见 <a href="0003-prompt-atlas-skills.html#no-prose">/no-prose</a>。</p>
+  </div>
+
+  <div class="card" id="pyramid">
+    <h4>心法 5 · 方法倒金字塔：先改环境，最后才靠人看 <span class="tag">2026-10-16</span></h4>
+    <p class="src">x.com/poteto/status/2111133080526495985（转引；倒金字塔的英文短语是整理站引用的原句，层级排版为本页整理）</p>
+    <div class="prompt">how do you trust your agents' work more?
+
+  codebase improvements   ← make the easy thing the right thing; categorically eliminate problems through code
+  static analysis         ← lint, tests, CI, TLA+; cheapest tokens
+  prose                   ← comments, rules, AGENTS.md, skills; use it minimally
+  human review            ← hardest to scale</div>
+    <p><strong>教了什么：</strong>把力气花在金字塔<strong>上面</strong>（代码库结构），最少花在下面（人工评审）。能靠更好的架构/类型/边界/lint/测试卡住的，就别写"请不要这样做"的散文；文字规则尽量少，只保留验证技能这类高回报文字。</p>
+    <p><strong>同一帖附带的架构改造开工指令（原文）：</strong></p>
+    <div class="prompt">install pstack and create a new Project:
+1. look through my slack/chat messages and code review comments where i've given feedback on PRs, code, architecture
+2. use /recall on my past transcripts to learn how i steer agents
+3. /poteto-mode use /correct and /architect on past commits to find the most common pitfalls agents fall into,
+   then propose a plan to rearchitect the code i own so it's more agent friendly. answer open questions with
+   prototyping rather than defer to me, and back the plan with real data.
+4. before you begin, use /sharpen + /in-your-own-words and confirm this prompt with me</div>
+    <p class="small"><strong>不装 pstack 怎么用：</strong>把它翻成白话：翻你自己的 PR 评审意见与提交历史 → 找出 agent 最常跌的坑 → 用数据说话提出改造计划 → 未决问题做小原型自己回答 → 先复述确认再动手。核心是"从历史里找失败模式"和"用原型回答开放问题"。</p>
+  </div>
+
+  <div class="card" id="start-with-nothing">
+    <h4>心法 6 · 从零开始：规则要从失败里长出来 <span class="tag">2026-06-12</span></h4>
+    <p class="src">x.com/poteto/status/2065261102888575028（转引）</p>
+    <p><strong>原帖开头（转引原文）：</strong>"start with nothing. don't download any plugins or skills. no AGENTS.md either."</p>
+    <div class="prompt">[要点转述，非逐字原帖] 直接用朴素的提示词开始用 agent，观察它在哪里失败。同一个失败出现第二次时，把它固化下来：
+一条 lint 规则、一个类型、一个测试，或一个让错误不可能发生的结构改动。写成确定性代码，比写散文省 token。</div>
+    <div class="what-teaches"><strong>教了什么：</strong>别一上来抄 50 个技能和一大本 AGENTS.md。先裸跑观察失败 → 同一失败出现第二次 → 固化（最好是代码/结构，其次技能）。技能是对观察到的失败模式的回应，不是收藏品。这条直接对应 pstack 官方"Start smaller than you think"。</div>
+  </div>
+
+  <div class="card" id="correct-hierarchy">
+    <h4>心法 7 · 每次纠正 agent，都想怎么彻底消灭它 <span class="tag">2026-08-16</span></h4>
+    <p class="src">x.com/poteto/status/2089067865098113024（转引）；/correct：x.com/poteto/status/2123208699309347294</p>
+    <div class="prompt">[要点整理：首句为整理站引用的原句，四条层级由整理站引用的原句重排]
+every time you intervene and correct your agent, you should think about how to eliminate it entirely:
+1. categorically eliminate the problem through better architecture or choice of data structures
+2. turn it into a lint rule or test so CI catches it
+3. turn it into a skill or rule
+4. have humans review the code to catch it (ngmi)</div>
+    <p><strong>教了什么：</strong>纠正分四层，从上到下效力递减。写在聊天里的纠正只帮这一次；写进架构与检查才帮所有未来运行。"把错误变不可能"胜过"提醒它别犯"。</p>
+    <p><strong>不装 pstack 怎么用：</strong>同一错误第二次出现时，问"哪个层级能永久拦住它？"——ideally 是类型/结构，其次 lint（报错要说出正确做法），再次测试，最后才是文档；把"规则 ↔ 谁执行"记成一张表，没有执行者的规则就是下一次重复。</p>
+  </div>
+
+  <div class="card" id="vocabulary">
+    <h4>心法 8 · 先补词汇，再提需求（<code>/reframe</code>）<span class="tag">2026-12-03 · 约 1.4 万赞</span></h4>
+    <p class="src">x.com/poteto/status/2128224903812006072（转引）；跟帖 status/2128227297828421937 推荐 /reframe</p>
+    <div class="prompt">you can only prompt what you can imagine
+
+learn new words. you can only ask for what you can imagine
+[coyote time · hitstop · impact frame · perceived latency · optimistic UI · graceful degradation ·
+ progressive disclosure · information scent · liveness · deadlock freedom · linearizability · vacuously true]</div>
+    <p class="small">（两句为整理站引用的原句；12 个词表来自 Vint 的逐词整理。）</p>
+    <p><strong>12 个词的白话意思：</strong></p>
+    <table>
+      <tr><th>词</th><th>意思</th><th>不知道这个词时你只能含糊地说…</th></tr>
+      <tr><td><code>coyote time</code></td><td>离开平台边缘后极短的宽限窗口仍可起跳</td><td>"跳跃手感宽容一点"</td></tr>
+      <tr><td><code>hitstop</code></td><td>命中瞬间定格几帧强化打击感</td><td>"打起来没分量"</td></tr>
+      <tr><td><code>impact frame</code></td><td>命中瞬间插入高对比黑白/反色帧</td><td>"再来点酷炫的效果"</td></tr>
+      <tr><td><code>perceived latency</code></td><td>用户感觉到的等待，不等于实际耗时</td><td>"感觉有点慢"</td></tr>
+      <tr><td><code>optimistic UI</code></td><td>先显示成功，后台确认，失败回滚</td><td>"点了马上有反应"</td></tr>
+      <tr><td><code>graceful degradation</code></td><td>局部不可用时核心流程仍可退化运行</td><td>"出问题时别整个崩"</td></tr>
+      <tr><td><code>progressive disclosure</code></td><td>默认只露必要项，高级选项按需展开</td><td>"界面别一次塞太多"</td></tr>
+      <tr><td><code>information scent</code></td><td>标签/链接给用户的"点进去有我要的吗"线索</td><td>"按钮文案不直观"</td></tr>
+      <tr><td><code>liveness</code></td><td>好事最终一定会发生（活性）</td><td>"系统别卡着不动"</td></tr>
+      <tr><td><code>deadlock freedom</code></td><td>不会出现互相等待的僵局</td><td>"别锁死"</td></tr>
+      <tr><td><code>linearizability</code></td><td>并发结果像按实时顺序逐个瞬间生效</td><td>"并发下看起来要正常"</td></tr>
+      <tr><td><code>vacuously true</code></td><td>前提一次没触发导致断言"空真"</td><td>"测试总是绿但好像没测到东西"</td></tr>
+    </table>
+    <div class="what-teaches"><strong>教了什么：</strong>词穷就只能要到大路货。说得出 <em>coyote time</em>，agent 就能对上整个游戏设计领域的成熟做法；说不出，它只能给你"更流畅的跳跃"。配套技能 <code>/reframe</code> 会给你 8–12 个术语、每个配真实项目链接（并亲自打开核实）、借邻近领域的词、最后用新词重写你的需求。</div>
+  </div>
+
+  <div class="card" id="quick-fixes">
+    <h4>心法 9 · "快速补丁有害"——别默认要求最小改动 <span class="tag">2026-11-14</span></h4>
+    <p class="src">x.com/poteto/status/2121646643124809848（转引；原帖标题为 "quick fixes considered harmful"，正文英文未直接抓取，以下为整理站中文译文的回译）</p>
+    <div class="prompt">[要点回译，非逐字英文原文] quick fixes considered harmful：当你要求 agent 做"最小或最快的改动"时，
+它反而可能把代码写得更糟。看似无害的创可贴补丁会被下一个 agent 复制，很快蔓延到整个代码库。
+……agent 改变了这笔账：有时你希望它修根因，哪怕侵入性更强。</div>
+    <p><strong>中文（整理站译文）：</strong>要求 agent 做"最小/最快改动"反而可能让代码更糟：看似无害的创可贴会被下一个 agent 抄走，很快蔓延。以前打补丁是因为没时间，现在该修根因就修根因，哪怕动得大一点。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>"最小改动"只该是<strong>证据支持的最小</strong>（见 bug-fix："The smallest change the evidence justifies ships"），不是偷懒的创可贴。agent 会照抄最近的例子，所以坏模式会像病毒复制。</div>
+  </div>
+
+  <div class="card" id="principles-named">
+    <h4>心法 10 · 用原则名透明化决策 <span class="tag">2026-10-15</span></h4>
+    <p class="src">x.com/poteto/status/2110496830429839869（转引）</p>
+    <div class="prompt">In your reply, name each principle that shaped a decision and the specific choice it changed.</div>
+    <p><strong>中文：</strong>在回复里点名每一条影响了决策的原则，以及它具体改变了哪个选择。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>她说 pstack 最耐久的部分是工程原则：每条 10–20 行的极短技能，大多提炼自她今年纠正 agent 的会话；<code>/poteto-mode</code> 只放原则索引，用到才读叶文件，并要求回复交代"原则 → 具体决定"。只报名字说不出决定，就是套话。也可用 <code>/principle-&lt;name&gt;</code> 单独调用。</div>
+  </div>
+
+  <div class="card" id="short-skills">
+    <h4>心法 11 · 模型越强，说明越短；pstack 是"正在消失的插件" <span class="tag">2026-10-24 / 11-16</span></h4>
+    <p class="src">x.com/poteto/status/2114099131845423142、PR cursor/plugins#1249、x.com/poteto/status/2129623012693725272（转引）</p>
+    <p><strong>要点：</strong>"the more capable models get, the less instructions they need"——她持续删短 pstack：0.15.43 一次 PR（cursor/plugins#1249）就大幅缩短 14 条原则、unslop 和多个 playbook，删掉 Orchestrate playbook（据 ythx 整理）。她说 pstack 是一个"正在消失的插件"，会越缩越小，直到一个不剩，直到模型自己天生就会做这些事；任何僵化的集中式流程 6 个月后都会过时（据 Prodclub 转引的推文译文：x.com/poteto/status/2129623012693725272）。</p>
+    <div class="what-teaches"><strong>教了什么：</strong>不要把提示词/技能当不动产。写短、常删、把耐久的判断留给短原则；模型升级后第一件事是测试哪些文字可以删掉。<strong>学她的思想，不要迷信她的 slash 命令。</strong></div>
+  </div>
+
+  <div class="card" id="adversarial">
+    <h4>心法 12 · 作者自己的修正：对抗评审大多浪费 token <span class="tag">2026-11-03</span></h4>
+    <p class="src">x.com/poteto/status/2117437607940681849（转引）</p>
+    <div class="prompt">i now consider adversarial reviews mostly a waste of tokens. far better to use those tokens on empirical
+combined with formal verification.</div>
+    <p><strong>教了什么：</strong>她明确修正了早期对 <code>/interrogate</code> 式多模型对抗评审的热衷：抽象的代码评审里 agent 容易纠缠 nitpick 与 YAGNI，多轮评审会把 PR "overcook"（评审者不知道你的目标，作者 agent 又太谄媚、照单全收）。更好的投向是<strong>实证检查 + 形式化验证</strong>。这提醒你：连作者的偏好都会变，要学的是"对结果的实证标准"而非某个工具。</p>
+  </div>
+
+  <h2>三、把心法用起来：三段可直接套用的模板</h2>
+
+  <h3>模板 A · 日常严谨任务（五要素 + empirical）</h3>
+  <div class="prompt">/poteto-mode &lt;现象或目标&gt;. &lt;已知线索：任务 id / 日志 / 复现步骤&gt;.
+repro first, then fix. done means &lt;可判定的检查&gt;. be empirical: show me the real output before and after.</div>
+
+  <h3>模板 B · 过夜/离席契约（官方 guide 07 原文 + 逐行解释）</h3>
+  <div class="prompt">/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off &lt;base&gt;.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.</div>
+  <table>
+    <tr><th>这一句买到什么</th><th>对应心法</th></tr>
+    <tr><td>"im going to bed" = 会话级覆盖，agent 停止提问继续干</td><td>Autonomy 的 session overrides</td></tr>
+    <tr><td>"done means …" 把目标变成每轮都能跑的检查</td><td>完成检查必须可判通过/失败</td></tr>
+    <tr><td>"fresh worktree off &lt;base&gt;" 与现有工作隔离</td><td>separate before serializing shared state</td></tr>
+    <tr><td>"don't ask me before committing" 预答会卡住的问题</td><td>never block on the human</td></tr>
+    <tr><td>"keep a decision log" 回来能审</td><td>show-me-your-work</td></tr>
+    <tr><td>"/loop until done" 给循环一个谓词而不是时长</td><td>autonomous-run；"a duration is not a finish condition"</td></tr>
+    <tr><td>"if you're truly stuck… stop and write up why" 退出条件</td><td>防止 8 小时"创造性重新解释目标"</td></tr>
+  </table>
+
+  <h3>模板 C · 一句话纠偏</h3>
+  <table>
+    <tr><th>它跑偏成…</th><th>甩这一句</th></tr>
+    <tr><td>还没复现就开始修</td><td><code>i said the goal is to repro. i did not ask for a fix yet.</code></td></tr>
+    <tr><td>拿"构建通过"当成功</td><td><code>apply prove it works. show me the real output, not the build log.</code></td></tr>
+    <tr><td>乱叠兼容层</td><td><code>use subtract before you add. delete the obsolete adapters first, then design what's left.</code></td></tr>
+    <tr><td>两个并行 agent 改同一分支</td><td><code>separate before serializing shared state. give each attempt its own worktree, no locks.</code></td></tr>
+    <tr><td>文字 AI 味太重</td><td><code>/unslop that, no emdashes</code></td></tr>
+    <tr><td>看不懂它在说啥</td><td><code>/bro</code></td></tr>
+  </table>
+
+  <h2>四、出处与可信度说明</h2>
+  <ul class="small">
+    <li>本页推文原文与日期转引自 <a href="https://ythx-101.github.io/lauren-tan-ai/index.html">《土豆 Lauren Tan 的 AI 用法全集》</a>（青月整理，2026-10-14，11-19 更新）与 <a href="https://vintlin.com/posts/poteto-recent-tweets-analysis">Vint《土豆姐近期推文拆解》</a>（2026-11-28，更新至 12-06）；两条整理站均给出 x.com 原帖链接。本环境无法直接访问 X，未逐字对原帖二次核对；引用时以英文原句 + "转引"标注。</li>
+    <li>官方基础课（五要素、留白、过夜契约、纠偏句）来自 pstack 仓库一手文件：<a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/references/prompting.md">prompting.md</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md">guide 02</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md">guide 07</a>、<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/10-recipes-and-pitfalls.md">guide 10</a>。</li>
+    <li>作者自述数字（月合 PR 数、token 消耗、团队回滚率等）未经独立核实，本页未将其作为论据。</li>
+  </ul>
+
+  <footer class="lesson-nav">
+    <span><a href="0004-principles-24.html">← 上一篇：24 原则卡片</a></span>
+    <span>下一篇：<a href="0006-glossary.html">术语速查 →</a></span>
+  </footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课 · 十条不变量：ICM 的十道防漂移堤坝</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">ICM 学习课程 · 第 2 课 · 约 20 分钟</span>
+  <h1>十条不变量：ICM 的十道防漂移堤坝</h1>
+  <p class="lede">第 1 课讲了 ICM 的思想（结构替代码、五层加载）。本课把 icm-architect 的 SKILL.md 开篇那<strong>十条不变量（Ten invariants）</strong>逐条拆开——每一条都在回答同一个问题：<em>它拦住的是哪一种跑偏？</em>这十道堤坝立好了，跨天任务就没有"聊着聊着忘规矩"的入口。</p>
+
+  <div class="callout">
+    <p><strong>先立元规则：不变量是默认值，不是铁律。</strong>SKILL.md 原话：它们是 defaults——当你明确知道自己在干什么、需要一个打破常规的改变时，<strong>可以故意破坏某一条，但必须在最近的 <code>CONTEXT.md</code> 或 <code>AGENTS.md</code> 里写下为什么</strong>。这个"破坏要留痕"的元规则正是第 1 课 Walk Test 清单的最后一条："每处被破坏的不变量都在原地写明原因"。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · The invariants]</a></p>
+  </div>
+
+  <h2>第一组 · 结构三件套：东西怎么摆（不变量 1、3、10）</h2>
+
+  <h3>1｜一个文件夹，一件事</h3>
+  <p><strong>规则</strong>：每个文件夹只做一步工作、或只装一种东西，并且<strong>在自己的文件夹里用一个文件写明自己的用途</strong>——结构即文档，不靠 wiki、不靠任何人脑子里的记忆。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 1]</a></p>
+  <p><strong>拦住</strong>："什么都往 misc 里塞"式腐烂。一个既装脚本、又装草稿、又装素材的文件夹，一天之后连你自己都要靠回忆才能找到东西——跨天任务的第一次漂移就从这里开始。这条直接继承 Unix 单一职责与 Parnas 的信息隐藏准则。</p>
+  <p><strong>补充</strong>：解释也住在文件夹里。"如果某处需要解释，解释就写进那个文件夹的 <code>CONTEXT.md</code>——一个新协作者应该只从头到尾读 CONTEXT 文件就能看懂整条流水线，不用运行任何东西。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">[core.md · Library rules]</a>"</p>
+
+  <h3>3｜编号即顺序</h3>
+  <p><strong>规则</strong>：凡是顺序重要的地方，用 <code>01_</code>、<code>02_</code>… 编码；文件夹内部的有序文件用纯序号前缀（如 <code>00-tracker.md</code>）。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#naming">[core.md · Naming]</a></p>
+  <p><strong>拦住</strong>：把执行顺序藏在人的记忆或某个说明文档里。文件夹名 <code>01_research</code> → <code>02_script</code> 的顺序<em>看见即知道</em>，失忆的 Agent 和隔周的你自己读到的都是同一份顺序。</p>
+
+  <h3>10｜按模板复制来实例化</h3>
+  <p><strong>规则</strong>：新的一单工作 = 从 <code>_templates/</code> 复制一份模板，而不是面对白纸。模板空着、以产出物命名、集中存放；脚本的"模板"同理放 <code>_tools/</code>。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 10]</a></p>
+  <p><strong>拦住</strong>：每次开工的格式漂移。第 3 份报告和第 1 份长得不一样，往往就是"又现想了一遍结构"。</p>
+  <blockquote>⚠ 易混点：复制的是<strong>空模板</strong>，不是<strong>上一单的成品</strong>。复制上一单会把旧数据、旧决定带进新单——core.md 专门把这叫"方法与实例分离"：<em>空白的可复用模板与任何一份填好的实装，是两种不同的工件；结构验证可行后，先抽出模板，别让它和数据缠在一起</em>。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">[core.md · Library rules]</a></blockquote>
+
+  <h2>第二组 · 指路两件套：失忆者怎么定位（不变量 2、9）</h2>
+
+  <h3>2｜小而稳的入口文件</h3>
+  <p><strong>规则</strong>：根目录的 <code>AGENTS.md</code> 只回答三件事——我在哪、东西都在哪、做 X 去哪。<strong>约 60 行以内，只路由、绝不存内容。</strong>用别的入口名的工具，给它一个<strong>一行指针</strong>，永远不做第二份拷贝（2026 年 10 月的语法：<code>CLAUDE.md</code> 内容写 <code>@AGENTS.md</code>，<code>GEMINI.md</code> 写 <code>@./AGENTS.md</code>，其余工具给一句 "Read AGENTS.md first."）。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 2]</a> <a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#naming">[core.md · Naming]</a></p>
+  <p><strong>拦住</strong>：入口文件膨胀成"什么都往里写的 README"。路由文件每吸收一行内容，失忆 Agent 的定位精度就下降一分——这正是你平时"在 CLAUDE.md 里堆规矩、堆到没人读"的解药。</p>
+  <p><strong>补充</strong>：core.md 的说法更狠——<em>"目录簿里不放书"</em>（The catalog holds no books）。路由文件长胖了，说明它在吸内容：把内容搬去架子（shelf），路由里只留指针。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">[core.md · Library rules]</a></p>
+
+  <h3>9｜状态住在磁盘上</h3>
+  <p><strong>规则</strong>：系统状态 = 磁盘上存在什么文件，或文件内一行状态标记。<strong>生成的索引（<code>_index.md</code>、文件地图）必须由脚本重建，永远不手改</strong>——脚本从 frontmatter 生成的索引不会漂移，手工维护的索引一定会。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 9]</a> <a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">[core.md · Library rules]</a></p>
+  <p><strong>拦住</strong>："我们上次进行到哪了？"这种靠聊天记录考古的问题。跨天任务里最贵的动作就是考古——状态在盘上，打开文件夹就是打开进度条。</p>
+
+  <h2>第三组 · 合同四件套：每步怎么干活、怎么停（不变量 4、5、6、7）</h2>
+
+  <h3>4｜每个工作文件夹都有合同</h3>
+  <p><strong>规则</strong>：一份 <code>CONTEXT.md</code> 写四节——Inputs（精确的反引号路径，分 <em>working</em>（本次运行）与 <em>reference</em>（每次运行）两类）、Process（编号短步骤；是代码的步骤直接写命令）、Outputs、Check。<strong>输入路径必须精确，还要写明 Do NOT load 什么</strong>（别阶段的东西、历次运行、整个 <code>_shared/</code>）——没有这个负面清单，Agent 就会全量加载或靠猜。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#contract-format">[core.md · Contract format]</a></p>
+  <p><strong>拦住</strong>：约束散落在 prompt 各处、每个会话各说各话。合同让"上下文选什么"从 Agent 的临场判断变成显式、可编辑、可审计的一张表——第 1 课说过的"L2 是整个系统的控制面"。</p>
+  <pre><code># 02_script - 把研究产出变成脚本
+
+One job: 依据 research.md 写出脚本。
+
+## Inputs
+- Working（本次）: `../01_research/output/research.md`
+- Reference（每次）: `../../_shared/voice.md`
+- Reference（每次）: `references/structure.md`
+
+Do NOT load: 其他阶段的 references、历史运行、整个 `_shared/`。
+
+## Process
+1. 输入缺失或为空 → 停下，说明缺哪个
+2. 按 structure.md 的结构、voice.md 的语气起草
+3. 口播时长压在 90 秒内
+
+## Outputs
+- `script_draft.md` → `output/`
+
+## Check
+一个人把草稿读出声，确认论证顺序与 research 一致；
+原地修改，下一阶段读到的就是你改后的版本。
+</code></pre>
+  <p><strong>三条硬性细则</strong>（core.md 原文）：约束写在 L3 文件里、合同不转述；<strong>恰好一个 Check</strong>，且必须是"某个人/脚本/小模型做什么"，不许含糊地写"review 一下"；非人检查产出 <code>check.md</code>，首行 <code>pass</code> 或 <code>fail: 原因</code>。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#contract-format">[core.md]</a></p>
+
+  <h3>5｜工厂与产品分开</h3>
+  <p><strong>规则</strong>：跨次稳定的参考材料（voice、设计系统、schema、模板）住 <code>_shared/</code>、<code>references/</code>（Layer 3）；每次运行新产的草稿与产出住 <code>output/</code>（Layer 4）。工厂配置一次，产品每次新产。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 5]</a></p>
+  <p><strong>拦住</strong>：把"规矩"抄进"产物"里。规矩抄进产物的那一刻，它就有了第二个家——从此每次改规矩都要大海捞针，漏掉的那份就是下次跑偏的种子。</p>
+
+  <h3>6｜每一步终有检查点</h3>
+  <p><strong>规则</strong>：每步的输出是人可开、可改、可存的纯文本；不过 Check 就不往下走。fail 就地停。<strong>停，本身就是设计目的</strong>：在这里抓住的错误转弯不会被下一步放大。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 6]</a></p>
+  <p><strong>拦住</strong>：错误雪球。多步任务里最贵的不是错误，是<strong>被下游放大过的错误</strong>——第 2 步建立在第 1 步的坏产出上，返工就不是改一步的事了。对"人审"的价值，第 1 课引用过的 Horvitz / Shneiderman 传统（人机协同决策）就是这条的思想出处。</p>
+
+  <h3>7｜只加载本步所需</h3>
+  <p><strong>规则</strong>：一步的完整上下文（入口文件 + 合同 + references + inputs）压在约 <strong>8,000 token</strong> 以内。ICM 的手段是<strong>不加载</strong>，而不是加载后压缩：对照组是同一流水线的"全家桶 prompt"通常 30k–50k token，其中大部分与本步无关。上下文一旦膨胀，三个动作二选一：拆阶段、收紧 Inputs 清单、或把细节下沉到合同指向但不内联的 L3 文件。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#keeping-steps-small">[core.md · Keeping steps small]</a> <a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 7]</a></p>
+  <p><strong>拦住</strong>："上下文越多越好"的直觉。每一份塞进来的无关材料都是模型的注意力税——这条与 dsh 课里"上下文按需注入"是同一思想：预防胜于压缩。</p>
+
+  <h2>第四组 · 文本地基：怎么让结构不烂掉（不变量 8）</h2>
+  <p><strong>规则</strong>：Markdown + YAML frontmatter；链接让文件成为图，frontmatter 让文件可查询。<strong>一事实一家（one home per fact），链接优于拷贝</strong>——重复是结构腐烂的方式。链接与输入路径用相对路径且必须可解析；wikilinks 只在声明的 Obsidian vault 里用。文件的首个标题写明"这个文件是什么、干什么"，于是 <code>grep -rm1 '^# ' .</code> 一条命令列出任何目录树。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 8]</a></p>
+  <p><strong>拦住</strong>：两处版本各自演化。改了 A 处忘了 B 处，第三天它俩开始互相矛盾——你用 AI 干活时"规矩说两套话"的体验，多半就是从"同一规则存了两个家"开始的。</p>
+  <p><strong>配套命名法</strong>（core.md）：阶段文件夹 <code>NN_kebab-name</code>；<strong>下划线开头的文件夹是"关于工作区的"而非"工作内容的"</strong>，排最上面：<code>_shared/</code>（工厂）、<code>_templates/</code>、<code>_tools/</code>、<code>_meta/</code>、<code>_archive/</code>；机器读的文件用 kebab-case，人日常翻的可用 Title Case，<strong>一个工作区选定一种并写进 schema——schema 与文件的漂移是最常见的腐烂</strong>。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#naming">[core.md · Naming]</a></p>
+
+  <h2>十道堤坝，一张对照表</h2>
+  <table>
+    <tr><th>#</th><th>不变量</th><th>拦住的跑偏</th></tr>
+    <tr><td>1</td><td>一个文件夹一件事</td><td>misc 式腐烂、靠回忆找东西</td></tr>
+    <tr><td>2</td><td>小而稳的入口文件</td><td>README 膨胀、规矩堆到没人读</td></tr>
+    <tr><td>3</td><td>编号即顺序</td><td>顺序藏在记忆和文档里</td></tr>
+    <tr><td>4</td><td>每文件夹有合同</td><td>约束散落、每会话各说各话</td></tr>
+    <tr><td>5</td><td>工厂/产品分离</td><td>规矩抄进产物、一改就漏</td></tr>
+    <tr><td>6</td><td>每步终有检查点</td><td>错误被下游放大成雪球</td></tr>
+    <tr><td>7</td><td>≈8k token 预算</td><td>全家桶 prompt、注意力税</td></tr>
+    <tr><td>8</td><td>纯文本 + 一事实一家</td><td>两处版本漂移互相矛盾</td></tr>
+    <tr><td>9</td><td>状态在盘上</td><td>靠聊天记录考古找进度</td></tr>
+    <tr><td>10</td><td>模板复制实例化</td><td>每次开工格式漂移</td></tr>
+  </table>
+  <p>把这十行和第 1 课的 Walk Test 清单并排看：Walk Test 的每一问，恰好就是给某几条不变量做的验收——<strong>不变量是建造规范，Walk Test 是验收标准</strong>。第 6 课我们会把脚本校验（<code>links.py</code>）也接上，让"链接可解析""预算不超标"从人工检查变成自动检查。</p>
+
+  <h2>检查你的理解</h2>
+  <div id="quiz"></div>
+
+  <div class="callout">
+    <p><strong>回家作业（10 分钟，带着结果来上第 3 课）</strong>：把你常用的一句话流程（比如"每周整理订阅文章 → 提炼要点 → 写成简报"）在纸上拆成阶段，然后对照十条不变量自问：哪几条我已经天然满足？哪一条违反得最狠？——第 3 课我们就要为你的真实流程写出第一份正式的阶段合同（CONTEXT.md），这份自评就是原料。</p>
+    <p><strong>任何一条不变量想不通、或想看它在你自己目录里长什么样，直接来问我</strong>——我是你的老师，卡住就开口。</p>
+  </div>
+
+  <div class="next-up">
+    <h2>本课收获</h2>
+    <ul class="takeaways">
+      <li>十条不变量是<strong>默认值</strong>：可故意破坏，但必须在原地写下为什么（元规则）。</li>
+      <li>四组记忆法：结构三件套（1/3/10）→ 指路两件套（2/9）→ 合同四件套（4/5/6/7）→ 文本地基（8）。</li>
+      <li>最容易被忽视的三条细则：路由文件"目录簿里不放书"；合同"恰好一个 Check 且不许含糊"；索引"脚本生成永不手改"。</li>
+      <li>不变量是建造规范，Walk Test 是验收标准——两份清单在第 6 课会被脚本接管一半。</li>
+    </ul>
+    <p><strong>本课首选精读来源</strong>：<a href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md">SKILL.md · The invariants 一节</a>（约 1 页）+ <a href="https://github.com/RinDig/icm-architect/blob/main/references/core.md">references/core.md</a>（72 行，合同格式与命名法的权威细节）。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span><a href="0001-icm-folder-structure-as-agent-architecture.html">← 第 1 课 · 原理与思想</a></span>
+    <span><a href="../reference/icm-cheatsheet.html">ICM 速查表 →</a></span>
+  </footer>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+ICMQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '回顾第 1 课：一份阶段合同加它的输入，总上下文预算大约是——',
+    options: ['两万 token 以内', '八千 token 以内', '五百 token 以内', '三万 token 以内'],
+    answer: 1,
+    explain: 'core.md 原文：一步的完整上下文（入口文件+合同+references+inputs）压在约 8000 token 以内，保证每次加载都可审计；对照组"全家桶 prompt"通常 30k–50k token。膨胀时的三个动作：拆阶段、收紧 Inputs、把细节下沉到 L3 文件。<a href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#keeping-steps-small">core.md · Keeping steps small</a>'
+  },
+  {
+    q: '根目录入口文件 AGENTS.md 的职责是：',
+    options: ['堆放任务的全部细节', '自动生成的索引文件', '只做路由与身份说明', '由各阶段共写的日志'],
+    answer: 2,
+    explain: '不变量 2：AGENTS.md 约 60 行以内，只回答"我在哪、东西在哪、做 X 去哪"，只路由不存内容；用别的入口名的工具给一行指针（如 CLAUDE.md 写 @AGENTS.md），永远不做第二份拷贝。core.md 的说法：目录簿里不放书。<a href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">SKILL.md · 不变量 2</a>'
+  },
+  {
+    q: '非人检查（脚本或小模型）通过后，check.md 的首行写：',
+    options: ['一段五百字的评审意见', '检查者的签名与日期', '下一阶段的任务名称', 'pass 或 fail 加原因'],
+    answer: 3,
+    explain: '不变量 6 的细则：非人检查在输出旁写 check.md，首行就是 pass 或 fail: 原因，fail 就地停下。core.md 补充：每个合同恰好一个 Check，必须写成"某个人/脚本/小模型做什么"，不许含糊地写 review。<a href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#contract-format">core.md · Contract format</a>'
+  },
+  {
+    q: '"一事实一家，链接优于拷贝"这条规则主要防的是：',
+    options: ['磁盘空间的过度浪费', '引用路径的解析失败', '事实的多个版本漂移', '违反纯文本接口约定'],
+    answer: 2,
+    explain: 'core.md 原话："Duplication is how structures rot."同一事实存两处，改一处漏一处，几天后两处开始互相矛盾——你平时"规矩说两套话"的体感多半由此而来。链接路径必须可解析是另一条要求，但不是这条的主旨。<a href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">core.md · Library rules</a>'
+  },
+  {
+    q: '新一单工作（新客户、新一期报告）的正确开工方式是：',
+    options: ['复制 _templates 的模板', '复制上一单的成品', '让 Agent 现场即兴设计', '从一张白纸重新开始'],
+    answer: 0,
+    explain: '不变量 10：实例化靠复制模板（_templates/，空白、以产出物命名）。易混点：不是复制上一单成品——那会把旧数据旧决定带进新单；core.md 称之为"方法与实例分离"，结构验证后先抽模板，别让它和数据缠在一起。<a href="https://github.com/RinDig/icm-architect/blob/main/references/core.md#library-rules">core.md · Library rules</a>'
+  }
+]);
+</script>
+</body>
+</html>

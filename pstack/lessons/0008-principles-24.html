@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 8 课 · 24 条原则：用名字纠偏的词汇表</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 8 课 · 约 20 分钟</span>
+  <h1>24 条原则：用名字纠偏的词汇表</h1>
+  <p class="lede">Lauren Tan 说 pstack 最耐久的部分是它的工程原则：每条 10–20 行的极短技能，大多提炼自她今年纠正 agent 的会话。它们不需要你"调用"——<strong>你用名字纠偏</strong>。这一课给你 24 条原则的完整地图、十条重点深读，以及"看到症状喊哪条"的练习。全文卡片见 <a href="../reference/0004-principles-24.html">24 原则卡片</a>；想逐条看名字含义、例子与来源，先读 <a href="0003b-principles-24-explained.html">专题课 A · 24 条原则逐条精讲</a>。</p>
+
+  <h2>一、原则是怎么工作的（四条规则）</h2>
+  <ol>
+    <li><strong>索引内联，叶文件按需读。</strong><code>poteto-mode</code> 里只有"名字 + 何时适用"；真要用时先完整读 <code>principle-&lt;name&gt;/SKILL.md</code>。</li>
+    <li><strong>只点名本次会话读过的原则。</strong>"Cite only principles whose leaf SKILL.md you read this session." 没读过却点名就是套话。</li>
+    <li><strong>回复里必须写"原则 + 它改变的具体决定"。</strong>"In your reply, name each principle that shaped a decision and the specific choice it changed." 光报名字不算。</li>
+    <li><strong>你用名字纠偏：</strong>一句话 = 原则名 + 要看到的结果。比如 <code>apply prove it works. run the real import flow and show me the written records.</code>（官方示例）</li>
+  </ol>
+  <blockquote>"Each name points at a complete rule the agent has already read, so one phrase redirects the work more precisely than a paragraph of instructions."<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/08-principles.md">[guide 08]</a></blockquote>
+
+  <h2>二、24 条原则全景（五组）</h2>
+  <table>
+    <tr><th>组</th><th>名字</th><th>一句话</th></tr>
+    <tr><td rowspan="10"><strong>Core</strong><br><span class="small">做多少、何时重想</span></td><td>Laziness Protocol</td><td>倾向删除与能解决问题的最小改动；一个决定只放一个事实源。</td></tr>
+    <tr><td>Foundational Thinking</td><td>写逻辑前先定对核心类型与数据结构；脚手架先行；共享前先问并发。</td></tr>
+    <tr><td>Redesign from First Principles</td><td>把新需求当成第一天就有的基础假设，重新设计而不是硬焊上去。</td></tr>
+    <tr><td>Attack the Premise</td><td>两个以上同前提的修复失败于同一闸门 → 写下前提并直接测试它。</td></tr>
+    <tr><td>Subtract Before You Add</td><td>先移除复杂度再构建；不做投机校验器；简化提示词。</td></tr>
+    <tr><td>Minimize Reader Load</td><td>砍层数、砍隐藏状态：新读者 30 秒内能答"X 从哪来、谁能改 X"吗？</td></tr>
+    <tr><td>Outcome-Oriented Execution</td><td>计划重写/迁移时向目标架构收敛，不为临时平滑留长期兼容债。</td></tr>
+    <tr><td>Experience First</td><td>实现方便与用户愉悦冲突时选愉悦：少发、发好、先原型、抠细节。</td></tr>
+    <tr><td>Exhaust the Design Space</td><td>无先例的新交互/架构决策：先做 2–3 个竞争原型并排比较。</td></tr>
+    <tr><td>Build the Lever</td><td>非琐碎工作就造工具（codemod/脚本/生成器/检查），工具的产物是文件。</td></tr>
+    <tr><td rowspan="6"><strong>Architecture</strong><br><span class="small">状态、校验、兼容放哪</span></td><td>Model the Domain</td><td>把领域编码进结构（状态机、类型、表/注册表、reducer），别散在条件里。</td></tr>
+    <tr><td>Boundary Discipline</td><td>只在系统边界校验与解析；内部信任类型；业务逻辑放纯函数。</td></tr>
+    <tr><td>Type System Discipline</td><td>让编译器拒绝不可能状态、混用原始类型、未处理变体。</td></tr>
+    <tr><td>Make Operations Idempotent</td><td>改状态的操作跑几次、在哪崩过，都收敛到同一正确终态。</td></tr>
+    <tr><td>Migrate Callers Then Delete Legacy APIs</td><td>同一波迁移调用者并删旧 API，不养兼容层。</td></tr>
+    <tr><td>Separate Before Serializing Shared State</td><td>并发写同一对象前先拆；只有真不变量才结构化串行。</td></tr>
+    <tr><td rowspan="5"><strong>Verification</strong><br><span class="small">什么才算证据</span></td><td>Prove It Works</td><td>对真实产物验证，不用代理指标；检查失败先怀疑观测方法。</td></tr>
+    <tr><td>Fix Root Causes</td><td>修系统<strong>第一次</strong>出错的地方；守卫/重试/吞异常常是在藏 bug。</td></tr>
+    <tr><td>Sequence Work into Verifiable Units</td><td>小单元、每个以可检查状态结尾；失败测试在前，修复在后。</td></tr>
+    <tr><td>Test Behavior, Not Implementation</td><td>断言用户可观察的行为；用"弄坏行为""改内部"两个想象编辑检验测试。</td></tr>
+    <tr><td>Explain the Number</td><td>说清限制因素、排除它量到别的东西；带着次数、波动与限制因素报告。</td></tr>
+    <tr><td rowspan="2"><strong>Delegation</strong><br><span class="small">并行不失控</span></td><td>Guard the Context Window</td><td>大块阅读路由给子代理，主线程只留摘要。</td></tr>
+    <tr><td>Never Block on the Human</td><td>可逆的先做后展示，让人事后纠偏；只有不可逆动作等确认。</td></tr>
+    <tr><td><strong>Meta</strong></td><td>Encode Lessons in Structure</td><td>第二次写同一句指令 → 编码成 lint、标记、运行时检查或脚本。</td></tr>
+  </table>
+
+  <h2>三、十条重点深读（"听起来像 vs 其实是"）</h2>
+  <table>
+    <tr><th>原则</th><th>听起来像</th><th>其实是</th></tr>
+    <tr><td><strong>Prove It Works</strong></td><td>"跑一下测试就行"</td><td>对<strong>真实的东西</strong>验证：跑功能、读实际值、看 diff；文件时间戳、自述、缓存输出、"能编译"都不算代理证据；检查失败时先怀疑观测方法</td></tr>
+    <tr><td><strong>Fix Root Causes</strong></td><td>"在报错的地方加个校验"</td><td>根因是系统<strong>第一次</strong>做错事的地方；先问触发状态是否合法——合法就在出错处修，不合法则校验只是藏 bug；修模式不修实例</td></tr>
+    <tr><td><strong>Laziness Protocol</strong></td><td>"越少越好，什么都能省"</td><td>最小<strong>且解决问题</strong>；合并重复决策；但 Feature 里多种合理形状时它<strong>不能</strong>覆盖强制 arena——"收益是审阅分离，不是省行数"</td></tr>
+    <tr><td><strong>Subtract Before You Add</strong></td><td>"先加功能以后再说"</td><td>先删死重量、冗余校验、桩引用、投机守卫，再在更简单的基上建；先砍到最小再抛光</td></tr>
+    <tr><td><strong>Foundational Thinking</strong></td><td>"先把代码跑起来"</td><td>写逻辑前先给数据形状起名、追踪访问模式、想并发共享；脚手架（CI、测试、共享类型）先于功能；DRY 结构不是每行代码</td></tr>
+    <tr><td><strong>Attack the Premise</strong></td><td>"再试一个修复"</td><td>共享同一前提的两次失败 = 前提可疑；写下那一句前提，找"若它为假结果会不同"的观察并去做；看失败分布不只看大小</td></tr>
+    <tr><td><strong>Explain the Number</strong></td><td>"报个加速比就行"</td><td>问"为什么不是两倍？"说出限制资源；列出数字还可能量到什么并逐一排除；永远带运行次数、波动范围与限制因素</td></tr>
+    <tr><td><strong>Separate Before Serializing Shared State</strong></td><td>"加把锁 / 写个规则提醒"</td><td>先问是否真需要同一个共享对象；默认各自文件/分支/worktree；"Instructions are not concurrency control"，"我们需要一把锁"是先要质疑的气味</td></tr>
+    <tr><td><strong>Never Block on the Human</strong></td><td>"多问总没错"</td><td>人异步监督：可逆的先做、展示、说明理由、让人事后纠偏；不可逆（force-push、删生产数据、发外部消息）仍要确认；产品方向来自人，执行不该阻塞</td></tr>
+    <tr><td><strong>Encode Lessons in Structure</strong></td><td>"在规则文档里再记一条"</td><td>第二次写同一指令就把它变成 lint / 元数据标记 / 运行时检查 / 脚本；"If the fix is structural, only use the structural fix. The instruction is the symptom."</td></tr>
+  </table>
+
+  <h2>四、练习：现场该喊哪条名字？</h2>
+  <p>用原则名 + 一句话纠偏。示例格式：<code>apply prove it works. run the real import flow and show me the written records.</code></p>
+  <div class="card"><p><strong>1.</strong> agent 第三次尝试绕开 repository 层直接查库，前两次的检查都失败了。</p><details><summary>参考</summary><p><strong>Attack the Premise</strong>：三次修复共享的前提可能是"问题出在调用方式"；写下前提（"直接查库是问题所在"）并测试它——也许该改的是 repository 的接口让它根本不该被绕过（于是也涉及 <em>Model the Domain</em> / <em>Boundary Discipline</em>）。</p></details></div>
+  <div class="card"><p><strong>2.</strong> 两个并行 worker 都在改同一个 <code>state.json</code>，互相覆盖。</p><details><summary>参考</summary><p><code>separate before serializing shared state. give each attempt its own worktree, no locks.</code> 先问是否真需要共享对象；各自 worktree/文件，读取处合并。</p></details></div>
+  <div class="card"><p><strong>3.</strong> agent 加了 4 层包装：一个只有一个调用者的 helper，一个没有第二实现的 adapter。</p><details><summary>参考</summary><p><code>apply minimize reader load and laziness protocol. collapse the single-caller wrappers.</code> 读者负荷看两轴：要追的层数与要记的隐藏状态。</p></details></div>
+  <div class="card"><p><strong>4.</strong> agent 汇报"p95 降了 43%"，你问"限制因素是什么"，它说"没想过，应该是缓存命中"。</p><details><summary>参考</summary><p><code>explain the number. name the limiter from a profile, and run /benchmark-checklist before this number goes anywhere.</code> 读代码猜的限制因素不算。</p></details></div>
+  <div class="card"><p><strong>5.</strong> agent 停在一条消息里问你："要不要我顺便把这个旧配置也迁移了？"（可逆，且它已经知道该怎么做）</p><details><summary>参考</summary><p><code>never block on the human. it is reversible; do it and tell me what you chose.</code> 只有不可逆四类才停。</p></details></div>
+  <div class="card"><p><strong>6.</strong> 因为修一个测试失败，agent 把断言改松了，还删掉了两个"碍事"的用例。</p><details><summary>参考</summary><p><code>test behavior, not implementation. don't weaken assertions to match a wrong implementation.</code> 用"弄坏行为是否还绿、改内部是否变红"两个想象编辑重新审这些测试。</p></details></div>
+
+  <h2>五、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>24 条原则分五组：Core(10) 决定做多少与何时重想；Architecture(6) 管状态/校验/兼容；Verification(5) 定义证据；Delegation(2) 管并行；Meta(1) 把教训变成结构。</li>
+    <li>用名字纠偏：原则名 + 要看到的结果；回复必须点名"原则 + 改变了哪个具体决定"；只引用本次读过的。</li>
+    <li>十条重点：prove-it-works、fix-root-causes、laziness-protocol、subtract-before-you-add、foundational-thinking、attack-the-premise、explain-the-number、separate-before-serializing-shared-state、never-block-on-the-human、encode-lessons-in-structure。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/08-principles.md">guide 08 · Steer with principle names</a>（约 8 分钟），然后从 <a href="../reference/0004-principles-24.html">24 原则卡片</a> 挑 3 条你觉得最常用得上的，打开它们的叶文件读原文（每条不到 1 分钟）。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>想拿你真实遇到的一幕来练"喊哪条名字"，发给我，我陪你练几轮。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告 · 终课</h3>
+    <p><strong>第 9 课 · 信任、过夜循环与终课产出</strong>：信任阶梯、过夜契约七要素、autonomous-run / autopilot-full 的分离设计、Eval 的盲测、pause / pickup；最后是终课作业——写出你自己的 5 行提示词、一份自创 playbook、三条要固化的原则，以及一份"抄什么 / 不抄什么"的取舍清单。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 8 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "两个共享同一前提的修复都失败在同一个闸门，按原则该喊哪一条？",
+    "options": [
+      "Laziness Protocol",
+      "Attack the Premise",
+      "Experience First",
+      "Boundary Discipline"
+    ],
+    "answer": 1,
+    "explain": "\"When two or more fixes that share one premise have failed the same gate, suspect the premise, not the fixes.\" 写下前提并直接测试它。"
+  },
+  {
+    "q": "关于原则在回复中的使用，下面哪条是 pstack 的硬规定？",
+    "options": [
+      "把所有原则名字都列出来显得全面",
+      "只点最出名的前三条原则即可",
+      "用中文意译原则名字才显得自然",
+      "点名本次读过的原则与其改变的决定"
+    ],
+    "answer": 3,
+    "explain": "两条规则：只引用本次会话读过叶文件的原则；回复里点名\"原则 + 它改变的具体选择\"。固定英文名是为了让一句话指向完整规则。"
+  },
+  {
+    "q": "下面哪种做法最符合 \"Fix Root Causes\" 而不是在藏 bug？",
+    "options": [
+      "在报错的位置加一层校验挡住它",
+      "把异常吞掉并加重试直到不报错",
+      "先问触发状态是否合法再决定修哪里",
+      "把出问题的值截断到合法范围内"
+    ],
+    "answer": 2,
+    "explain": "若触发状态合法，就在代码出错处修；若本不该存在，那里的校验只 hides the bug，要找是什么产生了它。守卫、重试、吞异常、截断都是常见藏法。"
+  },
+  {
+    "q": "\"Encode Lessons in Structure\" 要求你在第二次写同一句提醒时怎么做？",
+    "options": [
+      "把它编码成 lint、检查或脚本",
+      "把它加粗写在规则文档最上面",
+      "设置一个定时提醒每天重复",
+      "交给人工评审每次专门检查"
+    ],
+    "answer": 0,
+    "explain": "规则原文：\"If you find yourself writing the same instruction a second time, encode it as a lint, metadata flag, runtime check, or script instead of more text.\" 推论：结构问题只能用结构修复。"
+  },
+  {
+    "q": "\"Explain the Number\" 中\"为什么不是两倍？\"这个问题是在问：",
+    "options": [
+      "质疑结果是不是完全造假的",
+      "说出限制结果的资源或代码路径",
+      "要求再做一次更快的实验",
+      "比较两位工程师谁更厉害"
+    ],
+    "answer": 1,
+    "explain": "要说出限制因素（来自运行中取的 profile 或计数器，读代码猜的不算），并排除错误、跳过/缓存的工作、未调优的一边、噪声、太小的部件等可能。"
+  },
+  {
+    "q": "按 \"Never Block on the Human\"，以下哪种情况仍然必须停下来确认？",
+    "options": [
+      "写代码并提交到新分支",
+      "把任务拆成更小的单元",
+      "给团队频道发进度更新",
+      "强制推送远程共享分支"
+    ],
+    "answer": 3,
+    "explain": "不可逆动作（force-push、删生产数据、发外部消息等）仍要确认；可逆动作（写代码、改笔记、拆任务，甚至发团队消息、更新工单）应先做后展示。 \"force-push to shared branches\" 是 Always pause 四类之一。"
+  }
+]);
+</script>
+</body>
+</html>

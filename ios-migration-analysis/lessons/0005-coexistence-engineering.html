@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0005 · 共存工程：桥、特征测试与过渡架构的拆除</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="0004-strategy-roadmap-risk.html">上一课</a></span>
+  <span>第 5 课 / 8</span>
+</header>
+
+<h1>共存工程：桥、特征测试与过渡架构的拆除</h1>
+<p class="subtitle">路线图管的是"什么时候过桥"，共存工程管的是"桥每天都在承压时，怎么不塌"。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">三份交付物已成（第 2–4 课），接下来是共存期的日常工程：桥怎么搭得规矩、安全网怎么织得有效、过渡架构什么时候拆、每个切片的"完成"怎么定义。这课的产物（桥清单、特征测试集、切片 DoD）会直接进入你项目的日常运转，而不是停留在报告里。</p>
+</div>
+
+<h2><span class="secno">§1</span>桥件目录：互操作的装配纪律</h2>
+
+<p>Apple 的官方立场本身就是共存工程的地基："SwiftUI 从设计之初就与 UIKit 协同工作——就像 Swift 与 Objective-C 协同一样。<strong>这正是不必重写一切、增量采用的理想路径</strong>。"WWDC26 上 Apple 拿自家产品作证：Logic Pro 的插件、Xcode 的侧栏都是这么一点点长出来的<sup><a href="#f1">[1]</a></sup>。四个桥件各司其职：</p>
+
+<table>
+  <tr><th>桥件</th><th>方向</th><th>用在</th></tr>
+  <tr><td><code>UIHostingController</code></td><td>UIKit → SwiftUI</td><td>UIKit 导航栈里推 SwiftUI 页面（增量迁移主力）</td></tr>
+  <tr><td><code>UIViewRepresentable</code></td><td>SwiftUI → UIKit</td><td>SwiftUI 页面里包暂不迁的 UIKit 视图（地图、相机预览）</td></tr>
+  <tr><td><code>UIViewControllerRepresentable</code></td><td>SwiftUI → UIKit</td><td>包整个旧 VC（复杂页面半迁时的另一半）</td></tr>
+  <tr><td><code>UIHostingConfiguration</code></td><td>UIKit → SwiftUI</td><td>UICollectionView 单元格级混排——叶子迁移的利器</td></tr>
+</table>
+
+<p>2026 年起还有第五条通道：<strong>Observation 框架联动 UIKit</strong>（<code>UIObservationTrackingEnabled</code> 在 2026 系统版本默认开启）——UIKit 视图可以直接订阅 <code>@Observable</code> 状态，桥两侧的状态源首次可以统一<sup><a href="#f1">[1]</a></sup>。</p>
+
+<p>装配纪律，两条铁律：</p>
+
+<pre><code>// 铁律一：导航栏归导航栈所有者管 —— host 承载 chrome，View 承载内容
+let page = OrderHistoryView(viewModel: vm)   // 完整单元：逻辑全在 VM，不跨桥
+let host = UIHostingController(rootView: page)
+host.title = "订单"                          // title 设在 host，不是 .navigationTitle
+navigationController?.pushViewController(host, animated: true)</code></pre>
+
+<ol>
+  <li><strong>桥只搬运完整单元</strong>：过桥的是"页面 + ViewModel"这样的完整切片，逻辑不许一半在新侧一半在旧侧——跨桥的逻辑调用是共存期 bug 的头号产地，也是排查黑洞。</li>
+  <li><strong>桥不做业务</strong>：桥上没有 if-else。路由决策、样式分支、数据变换都不许长在桥里——桥是管道，不是参与者。管道多了会腐烂，参与者多了会进化成新的巨石。</li>
+</ol>
+
+<h2><span class="secno">§2</span>特征测试：把"实际行为"铸成基线</h2>
+
+<p>第 1 课的定义回收：<strong>特征测试锁定代码的实际行为（含 bug），而非期望行为</strong>。Feathers 的写法直白到残酷：跑代码，观察它产出什么，断言它就产出这个<sup><a href="#f2">[2]</a></sup>。黄金母版（golden master）变体：把整个输出快照下来作为基线，之后任何重构若改了输出，测试立刻红给你看<sup><a href="#f3">[3]</a></sup>。</p>
+
+<p>iOS 上的现代载体是 <a href="https://github.com/pointfreeco/swift-snapshot-testing">swift-snapshot-testing</a>（Point-Free，1.19.x，活跃维护）——"任何值、任何格式、任何平台"：视图可以拍图像快照，<strong>ViewModel 状态可以拍 JSON 快照</strong>，网络响应可以拍原始报文<sup><a href="#f4">[4]</a></sup>。一个切片的最小特征测试集：</p>
+
+<pre><code>// 状态机输出：golden master（任何 Encodable 都能拍）
+func testOrderHistory_state_characterization() {
+    let vm = OrderHistoryViewModel(repo: FakeRepo(seed: .mixedOrders))
+    vm.load()                                    // 跑真实逻辑，不是 mock 的期望
+    assertSnapshot(of: vm.state, as: .json)      // 基线=它今天的样子，含 bug
+}
+
+// UI 基线：图像 golden master
+func testOrderHistory_render_characterization() {
+    assertSnapshot(of: OrderHistoryView(viewModel: makeVM(.mixedOrders)),
+                   as: .image(perceptualPrecision: 0.98))
+}</code></pre>
+
+<div class="sidenote">
+  <span class="sn-label">投入纪律</span>
+  第 2 课就立过规矩：<strong>迁哪个切片，补哪个切片的网</strong>。4800 行的支付页值得拍 30 个场景；1200 行的设置页 5 个就够。特征测试是切片的前置任务（第 4 课路线图上写着截止日和负责人的那种），不是"有空再说"的情怀。基线里的已知 bug：拍下来（安全网完整），但在验收时逐个决策——基线 ≠ 目标（第 3 课对等性陷阱）。
+</div>
+
+<h2><span class="secno">§3</span>桥的登记与拆除：过渡架构的退役制度</h2>
+
+<p>过渡架构最危险的阶段不是搭建，是<strong>被遗忘</strong>。Azure 版绞杀者模式的收尾提醒：迁移完成后 façade 通常应拆除——或者，如果它要长期留着，就必须以"适配器"的身份重新立项，而不是以"临时"的身份永久驻扎<sup><a href="#f5">[5]</a></sup>。制度化的解法：<strong>桥清单（bridge inventory）</strong>——每座桥一条记录：</p>
+
+<pre><code>B-03  OrderListHostingBridge（UIKit 栈 → SwiftUI 订单列表）
+  位置: OrderCoordinator.pushOrderList()
+  启用点: 特性开关 order_list_swiftui（远程配置）
+  流量: 生产 SwiftUI 版占比 100%（自 9/12 起）
+  拆除条件: 旧 OrderListVC 代码删除 + 连续 2 个版本无回滚请求
+  状态: 待拆（10/08 更新，负责人: 韩梅）</code></pre>
+
+<p>桥清单挂两个钩子：① <strong>流量指标</strong>——每座桥知道多少比例走新侧（它就是灰度仪表盘的骨架）；② <strong>拆除条件</strong>——写在建桥那天，而不是拆桥那天。桥的数量曲线（建桥 ↑ 拆桥 ↓）本身就是给管理层看的共存期健康指标：只升不降，说明项目在攒债不在收敛。</p>
+
+<blockquote>
+  "关于过渡架构，人们经常抗拒：这些代码迁移一完成就要删掉。<strong>看似浪费，但渐进路线带来的风险降低与提前兑现的价值，远超其成本。</strong>"
+  <span class="who">— Martin Fowler, <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">Strangler Fig</a></span>
+</blockquote>
+
+<h2><span class="secno">§4</span>切片的完成定义（DoD）</h2>
+
+<p>共存期最容易糊掉的就是"这个切片算不算完成"。一条合格的切片 DoD，六项全绿：</p>
+
+<table>
+  <tr><th>#</th><th>检查项</th><th>不满足的后果</th></tr>
+  <tr><td>1</td><td>特征测试集通过（状态 + UI 基线）</td><td>重构成裸奔</td></tr>
+  <tr><td>2</td><td>埋点对等：新旧版本事件同名同参</td><td>漏斗数据断裂，灰度期间无法对比</td></tr>
+  <tr><td>3</td><td>特性开关 + 一行回滚演练成功</td><td>出事时只能热修不能回退</td></tr>
+  <tr><td>4</td><td>度量门禁绿（崩溃/性能不倒退）</td><td>质量债从第一天开始累积</td></tr>
+  <tr><td>5</td><td>桥清单登记（含拆除条件）</td><td>过渡架构进入遗忘通道</td></tr>
+  <tr><td>6</td><td>逻辑不跨桥检查（完整单元过桥）</td><td>排查黑洞形成</td></tr>
+</table>
+
+<p>配套一条全局规则：<strong>共存期新页面默认新栈实现</strong>——否则每个新页面都在给旧栈续命，燃尽曲线会永远拐不了弯<sup><a href="#f6">[6]</a></sup>。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 共存期日常</header>
+  <div class="body">
+    <p>五张卡，全是共存期每周都会遇到的工程判断。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§5</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">产出共存工程三件套（约 45 分钟）</div>
+  <ol>
+    <li><strong>桥清单模板</strong>：为已计划的每个切片预登记一座桥（位置/启用点/拆除条件），哪怕它下季度才建</li>
+    <li><strong>第一个切片的特征测试集</strong>：至少 1 个状态 JSON 快照 + 1 个视图快照，跑绿后故意改一处行为，亲眼看它变红</li>
+    <li><strong>切片 DoD 检查单</strong>：按 §4 六项落地成你团队的 PR 模板或 CI 检查项</li>
+  </ol>
+  <p style="margin:0">第 2 项的"亲眼看它变红"不可跳过——没红过的安全网只是装饰品。</p>
+</div>
+
+<h2><span class="secno">§6</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：<a href="https://developer.apple.com/videos/play/wwdc2026/272/">WWDC26 Session 272: Use SwiftUI with AppKit and UIKit</a>（35 分钟视频）——桥件与 Observation 联动的官方一手演示，本课 §1 的依据；Apple 自家产品的增量采用案例可直接引用进你的报告。</li>
+    <li><a href="http://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf">Feathers《修改代码的艺术》样章</a>第二次精读——只看特征测试与接缝类型两节，配合你刚写的第一个快照测试对照体会。</li>
+    <li><a href="https://github.com/pointfreeco/swift-snapshot-testing">swift-snapshot-testing 文档</a>——重点看 .json / .plist 策略：不只 UI，任何值都能做 golden master。</li>
+    <li><a href="https://helpmetest.com/blog/tdd-refactoring-characterization-tests/">Characterization Tests: Safe Refactoring of Legacy Code</a>（10 分钟）——golden master 实践角度的补强读物。</li>
+  </ol>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 6 课《架构模式迁移专项：MVC → MVVM / TCA》——当迁移对象不是 UI 框架而是组织代码的范式：Tripadvisor 为什么弃 MVVM-C、MVVM 中间站怎么决策、TCA 的分析与陷阱。<br>
+  <a href="0006-paradigm-migration-mvvm-tca.html">进入第 6 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">桥上遇到具体的编译/布局/导航问题（safe area、键盘、size class 在桥两侧的诡异表现）？特征测试拍了 2000 张图不知道怎么管？把这些脏活带进对话——共存期的手感就是在解决脏活里长出来的。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Apple. <a href="https://developer.apple.com/videos/play/wwdc2026/272/">Use SwiftUI with AppKit and UIKit</a>. WWDC26 Session 272, 2026.</li>
+    <li id="f2">Michael C. Feathers. <em>Working Effectively with Legacy Code</em>. Prentice Hall, 2004.（<a href="http://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf">样章 PDF</a>）</li>
+    <li id="f3">HelpMeTest. <a href="https://helpmetest.com/blog/tdd-refactoring-characterization-tests/">Characterization Tests: Safe Refactoring of Legacy Code</a>. 2026.</li>
+    <li id="f4">Point-Free. <a href="https://github.com/pointfreeco/swift-snapshot-testing">swift-snapshot-testing</a>. GitHub.</li>
+    <li id="f5">Microsoft. <a href="https://learn.microsoft.com/azure/architecture/patterns/strangler">Strangler Fig Pattern — 何时移除或保留 façade</a>. Azure Architecture Center.</li>
+    <li id="f6">DEVSFLOW. <a href="https://www.devsflow.ca/blog/swiftui-vs-uikit.html">SwiftUI or UIKit: choose the boundary, not a winner</a>. 2026.</li>
+  </ol>
+  全流程见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "每张卡三选一。共存期的正确答案往往不优雅——它们只是让下个月还能继续。",
+  cards: [
+    {
+      title: "桥上的导航栏",
+      context: "新 SwiftUI 订单页从 UIKit NavigationController push 进入。QA 报：大标题时有时无、返回手势偶尔丢手势进度、个别页面 title 闪烁。团队有人提议给每个 SwiftUI 页面套 UIViewControllerRepresentable 再 push。",
+      options: [
+        { label: "title/chrome 归 host，统一装配规则", verdict: "good",
+          why: "混栈期导航栏的所有权必须唯一：UIKit 栈拥有 chrome，SwiftUI 拥有内容——<strong>title 设在 UIHostingController 上，禁用页内 .navigationTitle</strong>，返回手势由栈统一管理。闪烁和不一致的根因是两套系统抢方向盘，规则统一后消失。这属于§1铁律，写进切片 DoD 第 6 项。" },
+        { label: "每页套 Representable 再包一层", verdict: "bad",
+          why: "双层包装：VC 包 SwiftUI 再包 VC——生命周期、布局协商、手势冲突全部加倍，且桥从'管道'变成'参与者'。这是用更复杂的桥修桥的问题，桥债复利。" },
+        { label: "维持现状，QA 记已知问题", verdict: "ok",
+          why: "共存期允许有限度的已知问题（完美主义是进度的敌人）。但导航栏是每个页面都碰的全局问题，不立规则会随切片数量线性放大——'记下来'只适合不扩散的孤立问题。" }
+      ],
+      source: { label: "WWDC26 272：桥接与增量采用", url: "https://developer.apple.com/videos/play/wwdc2026/272/" }
+    },
+    {
+      title: "特征测试写多深",
+      context: "支付页 4800 行：网络序列、状态机、金额格式化、错误恢复。特征测试排期评审，三种提议：① 逐行覆盖到 80% 分支再迁 ② 锁对外可观测边界（状态机 JSON + 关键 UI 快照 + 网络请求序列）③ 只拍主流程 happy path。",
+      options: [
+        { label: "锁可观测边界，golden master", verdict: "good",
+          why: "特征测试的目标是<strong>迁移期间行为不漂移</strong>，不是证明代码正确。可观测边界（状态输出/渲染结果/请求序列）恰是重构会碰到的面——锁住它们，重写 internals 时安全网完整。分支覆盖率是单元测试的指标，用在这里是另一个'全面先 X'的马甲。" },
+        { label: "逐行覆盖到 80% 分支", verdict: "bad",
+          why: "80% 分支覆盖 4800 行遗留代码的成本可能超过迁移本身，且大部分覆盖落在低价值路径上。特征测试要的是<strong>边界完整</strong>，不是<strong>内部完整</strong>——Feathers 的方法从来都是按'要动哪里'决定'织哪里'。" },
+        { label: "只拍主流程 happy path", verdict: "ok",
+          why: "有胜于无，且 happy path 快照确实能抓住大部分'重写顺手改了行为'的事故。但支付页的价值恰恰在异常路径（重试、超时、降级）——只拍主流程等于安全网只铺了客厅。" }
+      ],
+      source: { label: "Feathers：按改动点织网", url: "http://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf" }
+    },
+    {
+      title: "腐朽的桥",
+      context: "桥清单（如果你有的话）之外发现一座野桥：半年前灰度全量后，B-02 的旧路径流量早已归零，但没人拆。这周 Xcode 升级，它用的 deprecated API 编译报警，block 了整条 CI。",
+      options: [
+        { label: "拆桥入册：立即退役 + 补登记制度", verdict: "good",
+          why: "流量归零的桥留在代码里就是负资产（本次是编译报警，下次可能是安全漏洞）。正确动作：① 本迭代拆掉 B-02（拆除条件其实早满足了）；② 顺手把'野桥'清点入册——<strong>桥清单的价值在事发前</strong>，这次是制度缺位的学费。" },
+        { label: "修一下让它过编译", verdict: "ok",
+          why: "紧急止血可以理解（CI 不能一直红）。但'修'的工时常常不比拆少，而且修完它又获得半年合法性。止血后必须接拆桥排期，否则就是给债续贷。" },
+        { label: "先留着，以后可能还要回滚", verdict: "bad",
+          why: "回滚早已没有意义（旧路径半年零流量、且在持续腐化——真回滚也不敢用）。'以后可能有用'是桥债的标准借口：按 Azure 的收尾原则，façade 要么按计划退役，要么作为正式适配器重新立项——没有'临时永久'这个状态。" }
+      ],
+      source: { label: "Azure：façade 的移除或转正", url: "https://learn.microsoft.com/azure/architecture/patterns/strangler" }
+    },
+    {
+      title: "断裂的漏斗",
+      context: "订单页 SwiftUI 版上线灰度 10% 后，数据团队报警：下单漏斗转化率下跌 7%。排查发现新旧版本埋点事件名不同（order_tap vs tap_order），新版本流量被统计成了'流失'。",
+      options: [
+        { label: "埋点对等进 DoD，历史数据可合并", verdict: "good",
+          why: "灰度对比的前提是两版本数据<strong>同名同参可合并</strong>。修复：新版本事件对齐旧命名（或映射表），并且把'埋点对等'固化为切片 DoD 第 2 项——此后任何切片 PR 里埋点 diff 是必查项。数据团队的报警其实救了你：否则全量那天才会发现报表全断。" },
+        { label: "数据团队自己做映射清洗", verdict: "bad",
+          why: "把对等责任推给下游：映射表要随每个切片维护，命名漂移永远追不完；且灰度期间实时对比仍然断裂。埋点是切片的一部分，不是别人的数据问题。" },
+        { label: "灰度期间停用埋点，全量再开", verdict: "bad",
+          why: "等于灰度期间闭眼开车：门禁指标（转化/崩溃/性能对比）全部失明，灰度失去意义。正确方向是数据更全，不是更少。" }
+      ],
+      source: { label: "课程 §4：切片 DoD 第 2 项", url: "https://martinfowler.com/bliki/StranglerFigApplication.html" }
+    },
+    {
+      title: "半逻辑的引力",
+      context: "code review 发现：订单页切片里 ViewModel 已入新模块，但金额格式化和两处路由跳转仍留在旧 OrderListVC 里——SwiftUI 视图通过 representable 回调旧 VC 拿格式化结果。功能能跑，QA 通过。",
+      options: [
+        { label: "打回：完整单元过桥，逻辑不跨桥", verdict: "good",
+          why: "能跑 ≠ 合格。跨桥回调意味着：① 行为被劈在两处，特征测试只能各测一半；② 拆旧 VC 时这座回调桥也得拆，拆除成本翻倍；③ 每次格式化规则变更都要双侧同步。这正是§1铁律和 DoD 第 6 项要拦的东西——<strong>功能验收拦不住架构腐蚀，规则必须拦</strong>。" },
+        { label: "合入，下个迭代再补齐", verdict: "bad",
+          why: "'能跑就上，回头再改'是共存期技术债的标准生成器：下个迭代有下个迭代的需求，而跨桥回调会成为后来者的模仿对象——引力效应比代码本身贵得多。" },
+        { label: "把 ViewModel 也搬回旧侧", verdict: "ok",
+          why: "保守但自洽：至少消除了跨桥回调，行为重新连续。代价是这个切片的架构收益归零（等于没迁），且新页面默认新栈的全局规则被破了例——破例要记录进桥清单并排期重迁。" }
+      ],
+      source: { label: "课程 §1：桥的两条铁律", url: "https://developer.apple.com/videos/play/wwdc2026/272/" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题。共存工程的分数都藏在纪律细节里。",
+  questions: [
+    {
+      q: "特征测试断言的对象是什么？",
+      options: [
+        "规格文档所规定的行为",
+        "代码此刻表现出的行为",
+        "迁移完成后应有的行为",
+        "测试同学编写出的用例"
+      ],
+      answer: 1,
+      why: "特征测试锁<strong>实际行为</strong>（含 bug）——它是安全网不是验收器（§2）。规格/期望/用例都是'应然'，特征测试的全部价值在于锁住'实然'：重构若改变了它今天的样子，红灯立刻亮。"
+    },
+    {
+      q: "桥（如 UIHostingController）两侧的代码纪律是什么？",
+      options: [
+        "逻辑尽量靠近新框架一侧",
+        "逻辑尽量留在旧框架一侧",
+        "桥只搬运完整的逻辑单元",
+        "逻辑平均地分配在桥两侧"
+      ],
+      answer: 2,
+      why: "桥是管道不是参与者：<strong>完整单元过桥、逻辑不跨桥、桥上不做业务</strong>（§1铁律）。A/B 把问题简化成'放哪侧'，D（平均分配）正是排查黑洞的标准配方。"
+    },
+    {
+      q: "一座桥满足什么条件才可以拆除？",
+      options: [
+        "新版本全量发布之后",
+        "计划时间表到期之后",
+        "开发组投票决定之后",
+        "流量归零指标平稳后"
+      ],
+      answer: 3,
+      why: "拆除条件写在建桥那天：流量归零（启用点数据）+ 质量指标平稳（如连续版本无回滚请求）（§3）。时间表和投票都不看客观状态；'全量发布'接近但不够——刚全量就拆没有观察窗。"
+    },
+    {
+      q: "共存期新页面代码的默认策略是什么？",
+      options: [
+        "新页面默认新栈实现",
+        "新页面默认旧栈实现",
+        "新旧各半地并行实现",
+        "由当值的工程师自选"
+      ],
+      answer: 0,
+      why: "<strong>新页面默认新栈</strong>——否则每个新页面都在给旧栈续命，覆盖率燃尽曲线永远拐不了弯（§4）。例外可以有（复杂手势/相机页保留 UIKit），但要作为显式决策记录，不是默认。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

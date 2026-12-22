@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 7 课 · 本地实践：一台笔记本上的编队</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 7 课 · 约 18 分钟</span>
+  <h1>本地实践：一台笔记本上的编队</h1>
+  <p class="lede">前两课的编队跑在 Capy 云机上。本课讲<strong>不买任何云服务</strong>的版本：<code>gstack-crew</code> 用 git worktree + 双上限 + 崩溃恢复，把并行编队装进一台本地机器。这一课偏工程细节——但它的四条硬安全边界本身就是可移植的设计原则。</p>
+
+  <h2>一、要解决的问题</h2>
+  <p>前面课程的一切机制（角色、契约、train）都依赖"多个 agent 同时工作"。本地答案用三个积木拼出来：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md">[captain-without-capy.md · 查阅于 2026-12-02]</a></p>
+  <table>
+    <tr><th>积木</th><th>解决的问题</th></tr>
+    <tr><td><strong>git worktree</strong></td><td>同仓库多个并行工作副本：每个 lane 一棵独立的树、自己的分支，互不污染</td></tr>
+    <tr><td><code>claude -p</code> / <code>codex exec</code></td><td>无头跑现成的编码 CLI，配严格的权限开关</td></tr>
+    <tr><td>一个状态文件 + 一条合并通道</td><td>谁在干什么、花了多少；合并只走唯一出口</td></tr>
+  </table>
+
+  <h2>二、启动一个 lane：最小命令</h2>
+  <pre><code>crew/bin/gstack-crew start \
+  --lane auth-retry \
+  --harness claude \
+  --planned "src/auth/**" --planned "test/auth.test.ts" \
+  --spend-cap 5 \
+  --timeout 900 \
+  --prompt "给 token 刷新加指数退避，并用单元测试覆盖。"</code></pre>
+  <p>多个 lane 用一个 JSON manifest 一起跑（<code>--concurrency</code> 控制并行度）。注意 <code>--planned</code>：启动前会做<strong>成对文件所有权检查</strong>（第 5 课"文件所有权硬隔离"的自动化版），两个 lane 声明的路径有重叠就直接<strong>拒绝启动</strong>——冲突在出生前被杀死，而不是在合并时被拖尸。</p>
+  <p>崩溃或触顶后的恢复：<code>status</code> 会核对每个运行中 worker 的 OS 进程存活——被杀（OOM、休眠、重启）的转为 <code>crashed</code>，从它的 JSONL 日志里<strong>找回花费记录和会话 ID</strong>，结算未决的预留，然后 <code>resume --lane &lt;id&gt;</code> 在<strong>同一棵 worktree、同一个分支</strong>上带着剩余预算继续。工作现场永远不丢。</p>
+
+  <h2>三、四条硬安全边界（本课重点）</h2>
+  <p>无人值守的本地 worker 在你自己的机器上跑，权限给大了就是事故。官方给每个 worker 套四条边界：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md#safety-bounds">[Safety bounds]</a></p>
+  <h3>边界 1：权限白名单到 worktree 路径级</h3>
+  <ul>
+    <li><strong>Claude Code</strong>：<code>--permission-mode dontAsk</code> 但设置来源清空（隔离用户/项目配置）、工具白名单只含 Read/Edit/Write/Glob/Grep/Bash、<strong><code>--allowedTools</code> 里的路径严格限定在该 worker 自己的 worktree</strong>；显式 <code>--disallowedTools</code> 封掉 <code>mcp__*</code>、WebFetch/WebSearch、<code>git merge</code>、<code>gh pr merge</code>、force-push、<code>sudo</code> 和网络取物命令。想加命令？<code>--allow-bash &lt;prefix&gt;</code> 一次只加一个安全前缀（比如 <code>vitest</code>）；裸根、路径限定的二进制、merge/push/旗标绕过一律拒绝。</li>
+    <li><strong>Codex</strong>：永远 <code>--sandbox workspace-write</code>、<strong>网络访问关闭</strong>、继承的 MCP 服务器清空（防止外部工具绕过沙箱）、审批策略 never、全通与绕过旗标从不发出。</li>
+  </ul>
+  <p>还有一句罕见的诚实自曝：白名单里的测试运行器（<code>bun test</code> 等）执行的是仓库测试脚本，<strong>跑在你的本地用户权限下</strong>，除非外面再套 OS 级沙箱。安全边界文档自己标注自己的洞——这就是第 3 课证据文化的作风。</p>
+  <h3>边界 2：每个 worker 双上限——花费 + 墙钟</h3>
+  <blockquote><code>--spend-cap</code>（默认 $10，必须为正）和 <code>--timeout</code>（默认 1800 秒）双管齐下。Claude Code 的输出按 JSONL 实时解析，花费一到 cap 立刻<strong>杀掉整个进程组</strong>（SIGTERM、宽限期、SIGKILL），并把确切停止原因（<code>spend_cap</code> 或 <code>timeout</code>）写进状态文件。模型未知时按<strong>最贵的已知费率</strong>保守计价——上限宁可少算花费，不许多花。</blockquote>
+  <h3>边界 3：合并只走唯一出口</h3>
+  <blockquote>Worker 只在自己分支上 commit，<strong>永不合并</strong>。<code>gstack-crew land</code> 校验 worker 已停止、worktree 干净后，<strong>唯一委托给</strong> <code>gstack-ship-queue land --pr &lt;n&gt; --pin &lt;sha&gt;</code>。它自己绝不跑裸 <code>git merge</code> 或 <code>gh pr merge</code>——第 6 课的"单通道"原则在合并层的落实。</blockquote>
+  <h3>边界 4：状态持久，崩溃可结算</h3>
+  <blockquote>状态在 <code>state.json</code>（权限 0600、文件锁下原子写）、共享花费账本、每次运行的 JSONL 日志。崩溃恢复能从日志里重建花费与会话——<strong>钱要算得清，才敢让机器自己跑</strong>。</blockquote>
+
+  <h2>四、与课程前六课的对应关系</h2>
+  <table>
+    <tr><th>本课机制</th><th>是哪条原则的本地实现</th></tr>
+    <tr><td>worktree + <code>--planned</code> 成对所有权检查</td><td>第 5 课：文件所有权硬隔离（一棵共享树一个 committer）</td></tr>
+    <tr><td>land 只走 gstack-ship-queue</td><td>第 5 课：一切经由控制器（单通道）；第 6 课：lane 永不合并</td></tr>
+    <tr><td>双上限 + 保守计价 + 停止原因入档</td><td>第 4 课：花费上限，到 cap 停、不重跑改结论</td></tr>
+    <tr><td>崩溃后从日志重建花费与会话</td><td>第 6 课：无孤儿工作（状态可结算、现场可恢复）</td></tr>
+    <tr><td>白名单 + 显式黑名单 + 诚实自曝</td><td>第 3 课：失败关闭 + Unverified 诚实标注</td></tr>
+  </table>
+
+  <h2>五、移植清单（本地并行最小可行版）</h2>
+  <p>不 fork gstack 也能在一晚上搭出等价物，最小件是五个：</p>
+  <ol>
+    <li><strong>每 lane 一棵 worktree + 一个分支</strong>（git 原生支持，零成本）。</li>
+    <li><strong>manifest 里声明 planned 文件 glob</strong>，启动前两两查重叠，重叠即拒绝。</li>
+    <li><strong>无头 CLI + 权限白名单</strong>：限定到路径级，显式封掉 merge/push/网络；每加一个命令都是显式决定。</li>
+    <li><strong>双上限</strong>：花费与墙钟，停止原因必须写档；未知模型按最贵费率计价。</li>
+    <li><strong>唯一合并出口 + 状态文件</strong>：合并动作只在一处发生，状态原子写、崩溃可结算。</li>
+  </ol>
+
+  <h2>六、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>本地编队 = git worktree（隔离）+ 无头 CLI（执行）+ 状态文件（账本）+ 唯一合并出口（纪律）。</li>
+    <li>四条硬边界：路径级白名单（显式封 merge/push/网络/绕过）、花费+墙钟双上限（保守计价）、合并单通道、崩溃可结算。</li>
+    <li>文件所有权冲突在启动时拒绝（出生前杀死），不是在合并时发现（拖尸）。</li>
+    <li>诚实自曝是安全文档的一部分：白名单测试跑在本地用户权限下，除非再套 OS 沙箱。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md">docs/captain-without-capy.md</a>（约 15 分钟）。重点读 Safety bounds 四节和命令参考表。思考题：<strong>如果让你把"双上限"从 worker 级推广到你整个团队，一个"全队每小时的支出熔断器"应该由谁持有、超限后做什么？</strong></p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想在你的机器上真跑一次最小编队（两个 lane 的 worktree 实验），或者对 Windows 下 worktree 的坑感兴趣，直接说——咱们可以动手。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 8 课 · 终课</strong>：把七课的全部原则压缩成一份<strong>移植清单</strong>——哪些可搬、哪些依赖环境、以及按你自己的多 Agent 团队定制的设计草稿。这是本课程的交付物。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 7 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '<code>--planned</code> 文件声明的成对所有权检查发生在什么时候？',
+    options: ['合并 PR 时', 'lane 收工写报告时', '创建任何 worktree 之前——两个 lane 的路径声明有重叠就直接拒绝启动', '花费触顶时'],
+    answer: 2,
+    explain: '"Before creating any worktree, gstack-crew checks every worker\'s planned paths against sibling workers ... and refuses to start if two workers claim overlapping files." 冲突在出生前被杀死——第 5 课文件所有权硬隔离的自动化。<a href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md">captain-without-capy.md</a>'
+  },
+  {
+    q: 'Claude Code 本地 worker 的权限模型，最准确的一句话是：',
+    options: ['完全放开因为要跑测试', 'dontAsk 模式下无限制', '工具白名单 + allowedTools 路径严格限定在 worker 自己的 worktree + 显式 disallowedTools 封掉 MCP/WebFetch/merge/force-push/sudo 等', '只允许读不允许写'],
+    answer: 2,
+    explain: '三层：工具白名单（Read/Edit/Write/Glob/Grep/Bash）、路径级 allowedTools 限定自己的 worktree、显式黑名单（mcp__*、WebFetch/WebSearch、git merge、gh pr merge、force-push、sudo、网络取物）。加命令必须 --allow-bash 一次一个安全前缀。<a href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md#safety-bounds">Safety bounds</a>'
+  },
+  {
+    q: '模型未知时，花费如何计价？',
+    options: ['不计价', '按最低费率', '按最贵的已知费率保守计价，上限宁可少算花费', '暂停等待人工确认'],
+    answer: 2,
+    explain: '"priced conservatively at $8/$40 per MTok ... so caps do not undercount pricier models." 双上限（spend cap + timeout）的哲学：误差方向必须是安全的——宁可提前停，不可超支。<a href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md#safety-bounds">Safety bounds</a>'
+  },
+  {
+    q: 'worker 被杀（OOM / 休眠 / 重启）后，<code>status</code> 会做什么？',
+    options: ['从头重跑该 worker', '转为 crashed，从 JSONL 日志找回花费与会话 ID，结算未决预留，worktree 和分支原样保留，resume 可在同树带剩余预算继续', '直接删除 worktree', '把任务转给其他 lane'],
+    answer: 1,
+    explain: '"transitions it cleanly to crashed, recovers spend and session ID from its JSONL log, settles the open spend reservation, and leaves its worktree and branch intact." 第 6 课"无孤儿工作"的本地实现：现场永不丢、账永远可结算。'
+  },
+  {
+    q: '为什么合并必须走 <code>gstack-ship-queue land</code> 而不能让 crew 自己跑 <code>git merge</code>？',
+    options: ['git merge 有 bug', '让合并只走唯一出口：先校验 worker 已停止、worktree 干净，再委托给带 pin 的 land——"一切经由控制器"在合并层的落实', 'ship-queue 更快', 'git merge 不支持 pin'],
+    answer: 1,
+    explain: '"gstack-crew never runs raw git merge or gh pr merge." 唯一出口 = 单通道原则；land 带 --pin 保证合并发生在被验证的确切 head 上（第 3 课：expected-head 合并）。<a href="https://github.com/garrytan/gstack/blob/main/docs/captain-without-capy.md">captain-without-capy.md</a>'
+  }
+]);
+</script>
+</body>
+</html>

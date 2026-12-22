@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课 · Cordis 五个核心概念</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 第 2 课 · 约 15 分钟</span>
+  <h1>Cordis 五个核心概念——读懂 dsh 源码的钥匙</h1>
+  <p class="lede">第 1 课说了"万物皆插件"，这一课讲插件体系的"语法"：插件长什么样、怎么被找到、怎么等依赖、怎么通信、怎么安全退出。这五件事就是 Cordis 的全部核心概念。</p>
+
+  <h2>零、先定位：Cordis 是什么</h2>
+  <p><span class="term">Cordis</span> 是 dsh 底层的插件框架，以 vendor 方式引入仓库（源自开源项目 <a href="https://github.com/cordiverse/cordis">cordiverse/cordis</a>）。dsh 产品的每个能力——工具、模型适配器、文件访问、agent 循环——都是一个被挂载进共享上下文的 Cordis 插件。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Cordis 入门 · 中文版]</a></p>
+  <p>官方还提供了一个<strong>零 API key 的 Cordis 教程</strong>（每章都是可运行示例），等你进入动手阶段我们会走一遍：<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-tutorial/index.zh.md">docs/cordis-tutorial</a>。</p>
+
+  <h2>一、插件 = 实现 Service 的对象</h2>
+  <p>一个插件可以<strong>只是一个函数</strong>，带有两个可选字段：声明依赖的 <code>inject</code>，和挂载时被调用的 <code>apply(ctx)</code>；也可以是一个 <code>Service</code> 子类，其完整生命周期由 Cordis 挂载进当前上下文。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Primer · 五个核心概念]</a></p>
+  <pre><code>// 示意：最小插件（精确语法见官方教程第 1、3 章）
+import type { Context } from '@deepseek-ai/cordis'
+
+export const inject = ['llm']              // 声明依赖："我需要 llm 服务，它就绪之前别挂载我"
+
+export function apply(ctx: Context) {      // 概念一：插件就是一个函数
+  // 概念五：注册可逆效果，返回清理函数
+  ctx.effect(() => {
+    // ...安装能力...
+    return () => { /* 卸载时回退 */ }
+  })
+}</code></pre>
+
+  <h2>二、上下文 = 服务的容器</h2>
+  <p>上下文（Context）是服务的仓库：每个服务占据一个稳定的 <a href="../reference/glossary.html#ctx-key"><code>ctx.&lt;key&gt;</code></a>，如 <code>ctx.tools</code>、<code>ctx.llm</code>、<code>ctx.sessions</code>。<strong>其他插件按 key 查找服务，而不是 import 具体实现。</strong></p>
+  <blockquote>这就是第 1 课"换一个实现、换整个产品"的机制基础：消费者只认地址（key），不认实现，所以实现随时可以被 patch 换掉。</blockquote>
+
+  <h2>三、inject = 声明式依赖</h2>
+  <p>插件通过 <code>inject</code> 列出自己需要的服务名，Cordis 会<strong>等这些服务就绪后才挂载它</strong>。加载顺序由"服务需求"自然表达，<strong>而不是手工编排启动时序</strong>。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Primer]</a></p>
+  <blockquote><strong>inject 说的是"我需要谁"，不是"我是谁"。</strong><code>inject: ['llm']</code> = 声明"我依赖 llm 服务"（挂载前等待它就绪），而不是"我提供 LLM 能力"（那是模型适配器认领 <code>ctx.llm</code> 干的事）。挂载后，你从 <code>ctx</code> 上按这个名字拿到服务来用。</blockquote>
+  <p>对比一下你熟悉的启动顺序管理（init 脚本、手工排 phase）——Cordis 把"谁等谁"变成了数据声明，依赖图自己算。</p>
+
+  <h2>四、类型化事件 = 通信机制</h2>
+  <p>服务通过 <strong>TypeScript 声明合并（declaration merging）</strong>注册事件名，然后按模式派发。<a href="../reference/glossary.html#dispatch">五种派发模式</a>是事件的公开契约，每个事件只能用对应的方法分发：</p>
+  <table>
+    <tr><th>模式</th><th>是否 await？</th><th>分发顺序</th><th>返回值？</th></tr>
+    <tr><td><code>emit</code></td><td>否</td><td>监听器按注册顺序观察</td><td>否</td></tr>
+    <tr><td><code>waterfall</code></td><td>否</td><td>按注册顺序</td><td>是</td></tr>
+    <tr><td><code>parallel</code></td><td>是</td><td>所有监听器并行</td><td>否</td></tr>
+    <tr><td><code>serial</code></td><td>是</td><td>按注册顺序</td><td>是</td></tr>
+    <tr><td><code>bail</code></td><td>否</td><td>按注册顺序，直到有人喊停</td><td>是</td></tr>
+  </table>
+  <h3>重点：waterfall 是环绕中间件</h3>
+  <p>dsh 的拦截类事件大量使用 waterfall。监听器收到 <code>(...args, next)</code>：</p>
+  <ul>
+    <li><strong>调用 <code>next()</code></strong> = 委托下游；下游返回值沿链条返回，你可以包装它。</li>
+    <li><strong>不调 <code>next()</code> 直接返回</strong> = 短路，下游不再执行。</li>
+  </ul>
+  <pre><code>// 示意：修改共享对象后委托 / 拥有决策权时短路
+ctx.on('tools/pre-execute', (call, next) => {
+  call.meta = { ...call.meta, audited: true }  // 观察/标注型：改完必须 next()
+  return next()
+})
+// 策略型监听器（如审批策略） owns 决策时：不调 next()，直接返回结果 —— 短路是设计意图</code></pre>
+  <p class="cite">规则总结：标注或观察的监听器<strong>必须</strong>委托；只有"拥有决策权"的策略监听器才允许短路。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md#cordis-waterfall-语义">[Primer · Waterfall 语义]</a></p>
+
+  <h2>五、注册 = 可逆效果</h2>
+  <p>提示词片段、工具 schema、适配器、provider、监听器，都通过 <code>ctx.effect()</code> 或 <code>ctx.on()</code> 安装，并在 reload / teardown 时<strong>按预期撤销（unwind）</strong>。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">[Primer]</a></p>
+  <p>两条实践规则：<strong>每个注册都要有清理函数（disposer）</strong>——要么从 <code>ctx.effect()</code> 返回一个，要么用 Cordis 自带会清理的辅助方法；若清理顺序有讲究，把相关工作放进同一个 effect。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md#实践规则">[Primer · 实践规则]</a></p>
+
+  <h2>六、串起来：一个插件的一生</h2>
+  <p>五个概念不是并列的清单，而是一条时间线：</p>
+  <ol>
+    <li><strong>出生</strong>——loader 读配置，看到插件；它 <code>inject</code> 的服务还没就绪？<em>等着</em>（概念三）。</li>
+    <li><strong>挂载</strong>——依赖齐了，Cordis 把它挂进上下文，调用 <code>apply(ctx)</code>（概念一、二）。</li>
+    <li><strong>生活</strong>——运行中通过类型化事件与其他插件协作，或在 waterfall 里拦截、标注、短路（概念四）。</li>
+    <li><strong>死亡</strong>——配置变更或热重载时，它注册过的一切作为可逆效果按逆序回退，不留残渣（概念五）。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>精读官方<strong>《Cordis 入门》中文版</strong>（短，约 10 分钟），重点读"分发模式"和"Waterfall 语义"两节：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">docs/cordis-primer.zh.md</a>。想提前尝一口动手味道，可以看一眼教程第 1 章（一个插件就是一个函数）：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-tutorial/01-first-plugin.zh.md">cordis-tutorial/01</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>waterfall 的短路语义、declaration merging 的写法、或者"这和我熟悉的依赖注入框架有何不同"——任何卡点直接在对话里问我。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><a href="0003-turn-flow-and-event-domains.html"><strong>第 3 课 · 一次对话的解剖：turn flow 与事件三域</strong></a>——把 Cordis 原语放到真实场景里：模型请求、工具调用、会话日志如何在一次 turn 中协作，哪些事件可持久、哪些只在内存中。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <a href="0001-what-is-an-agent-harness.html">← 第 1 课</a>
+    <span><a href="../reference/glossary.html">术语表</a> · 第 2 课 / 理论篇</span>
+    <span>第 3 课 →（<a href="0003-turn-flow-and-event-domains.html">已发布</a>）</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: 'Cordis 中，一个插件的本质是：',
+    options: ['实现 Service 约定的对象', '独立运行的子进程', '一段 YAML 配置的别名', '自动生成的文档对象'],
+    answer: 0,
+    explain: '插件可以只是带 <code>inject</code> / <code>apply(ctx)</code> 字段的函数，也可以是 <code>Service</code> 子类，生命周期由 Cordis 挂载进上下文。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis 入门</a>'
+  },
+  {
+    q: '插件声明了 inject 依赖之后，Cordis 会：',
+    options: ['立即挂载并让依赖后补齐', '等依赖服务就绪再挂载', '直接报错并终止整个启动', '忽略声明按注册顺序挂载'],
+    answer: 1,
+    explain: '<code>inject</code> 是声明式依赖：Cordis 等声明的服务存在后才挂载插件。加载顺序由服务需求表达，无需手工编排启动时序。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis 入门</a>'
+  },
+  {
+    q: '五种派发模式中，"监听器包装结果并委托下游、不调 next() 即短路"的是：',
+    options: ['parallel', 'bail', 'emit', 'waterfall'],
+    answer: 3,
+    explain: 'waterfall 是环绕中间件：调 <code>next()</code> 委托并沿链返回包装值，不调则短路。<code>bail</code> 是"直到有人喊停"，<code>parallel</code> 是并行等待，<code>emit</code> 是不等待的通知。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md#cordis-waterfall-语义">Primer · Waterfall 语义</a>'
+  },
+  {
+    q: '"注册是可逆效果"在工程上保证的是：',
+    options: ['内存上保证永不泄漏', '事件按注册顺序来派发', '卸载重载时按预期回退', '服务间禁止相互直接依赖'],
+    answer: 2,
+    explain: '通过 <code>ctx.effect()</code> / <code>ctx.on()</code> 安装的注册都附带清理函数（disposer），reload 与 teardown 时按预期撤销（unwind）——这正是热重载安全的基础。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis 入门</a>'
+  },
+  {
+    q: '一次 dsh 启动时，插件的加载顺序由什么决定：',
+    options: ['配置文件书写先后顺序', '编译器内联打包的顺序', '插件 inject 声明的依赖', '操作系统随机的调度序'],
+    answer: 2,
+    explain: '顺序 = 服务依赖的自然展开：谁 inject 了谁，谁就后启动。这与第 1 课 profile/bundle 的分层合成互为表里：分层决定"哪些插件在场"，依赖决定"谁先挂载"。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">Cordis 入门</a>'
+  }
+]);
+</script>
+</body>
+</html>

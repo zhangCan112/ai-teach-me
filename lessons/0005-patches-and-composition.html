@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 课 · patch 与组合：不动一行源码换掉任何一层</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">DEEPSEEK HARNESS 学习课程 · 第 5 课 · 约 15 分钟（理论篇收官）</span>
+  <h1>patch 与组合：不动一行源码换掉任何一层</h1>
+  <p class="lede">第 1 课埋下的"分层合成"到本课讲透：patch 到底怎么改配置、配置树怎么现形、启动对失败的态度——然后 Theory 篇毕业，进入动手篇。</p>
+
+  <h2>一、四层叠加：下层先铺，上层可改</h2>
+  <p>启动器把所有配置<strong>按固定顺序叠加在空条目列表之上</strong>，后应用的层优先级更高：<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#profile-与组合包">[架构文档 · Profile 与组合包]</a></p>
+  <table>
+    <tr><th>层</th><th>是什么</th><th>谁拥有</th></tr>
+    <tr><td>① bundle 层</td><td>profile 列出的有序组合包（如 <code>dsh-base</code> → <code>dsh-web-app</code>），各自带入自己的 patch 文件</td><td>发行版</td></tr>
+    <tr><td>② profile patch</td><td>profile 目录里的 <code>cordis.patch.yml</code></td><td>该 profile</td></tr>
+    <tr><td>③ home patch</td><td>harness home 里的用户 <code>cordis.patch.yml</code>（tweak 层）</td><td>你</td></tr>
+    <tr><td>④ <code>--patch</code> overlay</td><td>命令行传入的临时覆盖</td><td>本次调用</td></tr>
+  </table>
+  <p>要点：③ 的优先级高于 ②（后应用），④ 盖过一切。你的日常定制几乎都写在 ③——它属于你，升级 dsh 也不会被动到。</p>
+
+  <h2>二、patch 的两三种操作（含一个易错点）</h2>
+  <ul>
+    <li><strong>替换</strong>：按条目 id 定位，<strong>替换该条目的整个 config</strong>。</li>
+    <li><strong>插入</strong>：新增条目；插件名可以是<strong>绝对文件系统路径、文件 URL 或包标识符</strong>，相对路径会被转成文件 URL。</li>
+    <li><strong>preset</strong>：在目标声明的 <code>config.plugins</code> 内应用同样的替换/插入操作，沿用相同的层优先级。</li>
+  </ul>
+  <blockquote><strong>⚠ 易错点：替换不做深度合并。</strong>官方明确列为已知限制——"用户 patch 会替换匹配到的整个配置"。想保留的字段必须<strong>重述</strong>；没重述的字段会丢。patch 目标不存在时输出 stderr 警告；patch 文件为空或只有注释会<strong>导致启动失败</strong>（想禁用该层请写 <code>[]</code>）。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#已知限制与延期工作">[app-boot · 已知限制]</a></blockquote>
+
+  <h2>三、让配置树现形</h2>
+  <pre><code>dsh --profile web --dump-config</code></pre>
+  <p>它打印的是<strong>一份可加载的 YAML 文档</strong>：以 <code>!!js</code> 表达式原样展示组合后的条目列表，并<strong>按注释分组标明每个条目来自哪个源文件、哪个 patch 层</strong>。patch 没匹配到任何行时，会连同其层标签一起报告。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#预览生效配置">[app-boot · 预览生效配置]</a></p>
+  <p>还有一个 <code>--dump-config-schema</code> 能生成 JSON Schema——注意它会<strong>导入每个组合模块</strong>，官方提醒只对已信任插件的 profile 运行。</p>
+  <p>官方那句口号在这里闭环：<em>"它打印出的任何条目，都可以由你自己的 patch 替换。"</em></p>
+
+  <h2>四、启动对失败的态度：三档</h2>
+  <p>app-boot 的失败策略表值得整表记住——它体现了"尽力启动"的设计哲学：<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#启动与重载失败">[app-boot · 启动与重载失败]</a></p>
+  <table>
+    <tr><th>档位</th><th>哪些条目</th><th>启动时失败</th></tr>
+    <tr><td>警告并继续</td><td><strong>optional</strong> 条目（大多数功能插件）</td><td>报错保留其他插件，应用照常起来</td></tr>
+    <tr><td>终止启动</td><td><strong>required</strong> 条目（如 <code>agent-loop</code>、<code>tool-registry-native</code>、<code>webserver</code> 等全局清单）</td><td>释放资源后以非零码退出</td></tr>
+    <tr><td>致命退出</td><td>进程级未处理 rejection / 未捕获异常</td><td>无论哪条配置条目引起，都释放应用退出</td></tr>
+  </table>
+  <p>细节提示：optional 条目若在<strong>等待某个服务</strong>（inject 未就绪），也只是报告为警告——提供方出现后它才启动。这就是第 2 课 inject 机制在启动诊断里的样子。</p>
+
+  <h2>五、改了配置之后：HMR 与重启</h2>
+  <p>随产品交付的模板里，<strong>只有 <code>web</code> 模板默认实时热重载</strong>（<code>dsh-hmr</code> 监视 profile manifest、两份用户 patch 文件和每个 overlay 文件）；headless / sdk / acp 模板的 patch 只在启动时应用；<code>sdk-minimal</code> 干脆不含 HMR。HMR 被禁用或不存在时，改配置需要重启。<a class="cite" href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#profiles">[app-boot · Profile]</a></p>
+
+  <h2>六、可选动手（只读，零风险）</h2>
+  <p>装好 Node.js 后跑一次（不调模型、不写任何文件，纯只读诊断）：</p>
+  <pre><code># 已全局安装过 dsh 的话：
+dsh --profile web --dump-config
+
+# 或者用 npx 临时拉取运行：
+npx @deepseek-ai/dsh --profile web --dump-config</code></pre>
+  <p><strong>观察任务</strong>：①输出里数一数有多少条目；②找注释里的层标签，辨认某个条目来自 bundle 层还是 patch 层；③随手把它存成文件 <code>&gt; dsh-tree.yml</code>，这就是你机器上 dsh 的"全家福"——后面写插件时它就是你的地图。</p>
+  <p class="cite">运行前建议浏览一眼官方<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/SAFETY.zh.md">安全说明</a>。</p>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>四层叠加：bundle → profile patch → home patch → <code>--patch</code>；后应用者优先。</li>
+    <li>patch 替换是<strong>整条替换</strong>，不做深度合并——想留的字段必须重述。</li>
+    <li><code>--dump-config</code> 输出可加载的 YAML，带层来源注释；打印出的任何条目都能被你的 patch 替换。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读官方 <strong>app-boot 包文档</strong>（本课绝大部分论断的出处，重点读"Profile""预览生效配置"两节）：<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md">packages/boot/app-boot/README.zh.md</a>。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>dump-config 的输出看不懂某一行、想设计自己的第一份 home patch——直接在对话里问我。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告 · 实践篇开课</h3>
+    <p><strong>第 6 课 · 你的第一个插件</strong>——跟随官方 Cordis 教程前两章：clone 仓库、跑通零 key 环境、写一个"插件就是函数"的最小插件并亲眼看到它被挂载、被卸载。理论篇的五课在这里全部兑现。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <a href="0004-capability-seams.html">← 第 4 课</a>
+    <span><a href="../reference/glossary.html">术语表</a> · 第 5 课 / 理论篇收官</span>
+    <span>第 6 课 →（编写中）</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '四层配置中，优先级最高（最后应用）的是：',
+    options: ['bundle 的内置配置层', '--patch 传入的临时覆盖', 'harness home 的 tweak 层', 'profile 目录的 patch 文件'],
+    answer: 1,
+    explain: '叠加顺序：profile 的有序 bundle 层 → profile 的 cordis.patch.yml → home 级用户 patch → --patch overlay，后应用的层优先级更高。日常定制建议写在 home patch——它属于你，升级 dsh 也不受影响。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.zh.md#profile-与组合包">架构文档 · Profile 与组合包</a>'
+  },
+  {
+    q: 'patch 按 id 定位一个条目并"替换"时，它的合并行为是：',
+    options: ['与旧配置做深度智能合并', '只覆盖你显式写出的字段', '报错提醒你补全所有字段', '整条替换未重述字段丢失'],
+    answer: 3,
+    explain: '官方已知限制明确写着："用户 patch 会替换匹配到的整个配置"。按 id 定位的 patch 不做深度合并，想保留的字段必须重述。另外：patch 文件为空或只有注释会导致启动失败，要禁用该层请写 []。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#已知限制与延期工作">app-boot · 已知限制</a>'
+  },
+  {
+    q: '--dump-config 打印出来的内容是：',
+    options: ['一份可加载的 YAML 文档', '一段压缩过的 JSON 字节流', '一张浏览器里渲染的图表', '一个导出的 CSV 表格文件'],
+    answer: 0,
+    explain: 'dump 以 !!js 表达式原样展示组合后的条目列表，按注释分组标明每个源文件及其 patch 层，输出本身就是一份可加载的 YAML 文档；未匹配到任何行的 patch 会连同其层标签一起报告。打印出的任何条目都可以被你自己的 patch 替换。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#预览生效配置">app-boot · 预览生效配置</a>'
+  },
+  {
+    q: '启动时 optional（可选）条目失败，dsh 的态度是：',
+    options: ['释放整个应用并退出', '忽略错误当作不存在', '警告一声继续启动', '自动重试直到成功'],
+    answer: 2,
+    explain: '三档失败策略：optional 条目失败 → 警告并继续（等待服务的条目在提供方出现后才启动）；required 条目（agent-loop、webserver 等全局清单）失败 → 释放资源非零码退出；进程级未处理 rejection → 无论哪条目引起都致命退出。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#启动与重载失败">app-boot · 启动与重载失败</a>'
+  },
+  {
+    q: '随产品交付的 profile 模板中，默认实时热重载 patch 的是：',
+    options: ['headless 模板', 'web 模板', 'sdk 模板', 'acp 模板'],
+    answer: 1,
+    explain: 'base 启用仅监视配置的 dsh-hmr，web 模板实时重载；headless / sdk / acp 的 patch 只在启动时应用；sdk-minimal 不含 HMR。HMR 被禁用或不存在时，改配置需要重启。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.zh.md#profiles">app-boot · Profile</a>'
+  }
+]);
+</script>
+</body>
+</html>

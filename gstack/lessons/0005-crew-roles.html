@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 5 课 · 多 Agent 编队（上）：三角色、契约与单通道</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 5 课 · 约 20 分钟</span>
+  <h1>多 Agent 编队（上）：三角色、契约与单通道</h1>
+  <p class="lede">从本课起进入你的最终目标。gstack 从"一条流水线"放大到"十个冲刺并行"的关键不是更强的 agent，而是把<strong>团队管理本身写成代码</strong>：三个角色、一份契约文件、一条通信路径。本课讲角色与契约；下一课讲合并调度与防孤儿。</p>
+
+  <h2>一、为什么"十个 agent"是十个混乱源</h2>
+  <p>官方一句话点破：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/why-gstack.md">[why-gstack.md]</a></p>
+  <blockquote>"Without a process, ten agents is ten sources of chaos. With a process — think, plan, build, review, test, ship — each agent knows exactly what to do and when to stop. <strong>You manage them the way a CEO manages a team: check in on the decisions that matter, let the rest run.</strong>"</blockquote>
+  <p>注意类比的选择：不是"管十个工人"，而是<strong>CEO 管一个团队</strong>——你只介入需要你拍板的决策，其余放手。整个编队设计的所有细节都从这个类比推出：角色分工（谁拍什么板）、契约（规则写成文件）、单通道（决策只从一处上达）。</p>
+
+  <h2>二、三个角色：决策权的矩阵</h2>
+  <p>编队的最小结构是三个角色，每个有一条清晰的决策边界：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#roles">[captain.md · Roles]</a></p>
+  <table>
+    <tr><th>角色</th><th>做什么</th><th>绝不做什么</th></tr>
+    <tr><td><strong>Owner（人）</strong></td><td>只拍<strong>只有人能拍</strong>的板：产品与行为、超出上限的花费、发布到仓库之外的一切、阈值与预算、关闭自己的 issue/PR、<strong>任何破坏性操作</strong>。每条答复都<strong>以 owner 的原话记录在案</strong>。</td><td>不参与日常执行，不直接指挥 lane</td></tr>
+    <tr><td><strong>Controller（Captain）</strong></td><td>运行编队：在不相交的文件上启动 lane；保管规则文件、digest、notes；校验 READY 块；组建并合并 merge train；把提问以固定格式转达 owner；跑每日 flaky 修复。拍<strong>不需要权限、凭据、超限花费或已记录批准</strong>的一切决策。</td><td><strong>从不 commit 到 lane 的分支</strong>；不替 lane 改代码</td></tr>
+    <tr><td><strong>Lane（工人 agent）</strong></td><td>拥有指定的文件；在自己的分支和机器上构建；跑 /gstack-ship；发<strong>一个</strong> READY 块；被叫到时盖章（stamp）；写<strong>一份</strong>报告。</td><td><strong>永不合并 PR</strong>；不 push 到别的 lane 的分支</td></tr>
+  </table>
+  <p>还有一个<strong>可选的第四角色</strong>：merge lane。逻辑很省钱——Captain 每次被唤醒都要重读全部上下文，而唤醒超过五分钟空闲就要按约 8 倍的热价格重付缓存。于是把"盯 PR/CI"这件高频琐碎的活外包给一个专职 lane，Captain 自己退订 PR 通知，只接收"已落地 / 有需要决策的红检查 / 阻塞"三种汇报。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#roles">[captain.md]</a></p>
+  <blockquote>设计要点：<strong>角色边界是按"决策类型"切的，不是按"任务类型"切的</strong>。花费、对外发布、破坏性操作 → 只能是人；技术路线内的一切 → controller；自己文件内的一切 → lane。你的团队要回答的正是这张矩阵：哪些决策类型永远上浮到人？</blockquote>
+
+  <h2>三、Drive 布局：文件即接口</h2>
+  <p>编队的"办公室"是一块所有线程都挂载的盘，且保持"小而可预测"。每份文件有唯一的写者：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#drive-layout">[captain.md · Drive layout]</a></p>
+  <table>
+    <tr><th>文件</th><th>写者</th><th>是什么</th></tr>
+    <tr><td><code>AGENTS.md</code></td><td>controller</td><td>controller 自己的规则 + <strong>owner 决策（带日期与原话）</strong></td></tr>
+    <tr><td><code>CREW.md</code></td><td>controller</td><td>lane 的契约（下一节展开）</td></tr>
+    <tr><td><code>DIGEST.md</code></td><td>controller</td><td>Needs you / New / In progress 三栏摘要，<strong>每轮重写</strong></td></tr>
+    <tr><td><code>NOTES.md</code></td><td>controller</td><td>append-only 的时间戳日志，digest 由它派生</td></tr>
+    <tr><td><code>reports/&lt;code&gt;.md</code></td><td>每个 lane，<strong>一次</strong></td><td>Outcome（含 Failed or skipped / Also changed / Unverified 三行）、PR、Needs、Cost、Lesson、Approvals</td></tr>
+    <tr><td><code>handoffs/</code></td><td>lane</td><td>下一个 lane 需要的数据与规格；内含 flaky 台账</td></tr>
+    <tr><td><code>plans/</code></td><td>controller</td><td>已批准的计划（附 Approvals 表）</td></tr>
+  </table>
+  <p>两个精妙处：① <strong>DIGEST 与 NOTES 分离</strong>——摘要是易变视图，日志是不可变事实，任何摘要错误都能回溯到日志修正；② <strong>lane 报告只写一次</strong>——不是聊天流，是一份终稿文档，强迫 lane 在收工前整理思路（Cost 和 Lesson 两栏把"花了多少"和"学到什么"变成了每份报告的固定审计面）。</p>
+
+  <h2>四、CREW.md：契约长什么样</h2>
+  <p>官方模板的结构本身就是一堂设计课：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/captain/templates/CREW.md">[captain/templates/CREW.md]</a></p>
+  <pre><code># Crew rules (&lt;CREW_NAME&gt;)
+## Parameters          ← 参数填一次（REPO、BASE、REQUIRED_CHECKS、SPEND、CONTROLLER…）
+## Standing approvals  ← owner 的原话 + 日期 + 覆盖范围（lane 可引用的"标准批准"）
+## Rules 1–24          ← 每条规则只一行，指向规则在 gstack 里的"家"（Home: …）
+## Crew-specific rules ← 从 25 号开始追加；永不重新编号</code></pre>
+  <p>四条原则藏在模板里：</p>
+  <ul>
+    <li><strong>指针优于复制</strong>：规则本身住在 gstack 文档里，CREW.md 每条只写一行加 <code>Home: 路径</code>。"一份只在编队文件里存在的规则，是 gstack 的缺口，正确做法是把它写回上游再指过去。"</li>
+    <li><strong>标准批准 = 原话 + 日期</strong>：哪条规则建立在 owner 说过的话上，就引用日期和原话——lane 以后可以引用它，而"没有日期与原话支撑的规则，只是 controller 的自作主张"。</li>
+    <li><strong>永不重新编号</strong>：规则号是通信协议的一部分（controller 在 slot call 和拒绝里引用规则号），改号等于改协议。</li>
+    <li><strong>参数与规则分离</strong>：可调的东西（花费上限、train 大小、必需检查名）全在参数表，lane 开工时填一次。</li>
+  </ul>
+
+  <h2>五、四条运行纪律</h2>
+  <h3>纪律 1：文件所有权（防编辑冲突的硬隔离）</h3>
+  <blockquote>Lane 只编辑被分配给它的文件。所有权清单就放在 digest 的 In progress 栏；需要别人拥有的文件时，<strong>告诉 controller，由 controller 路由</strong>，绝不自己动手。Controller 从不 commit 到 lane 的分支，lane 从不 push 到别人的分支——<strong>一棵共享树只有一个 committer</strong>。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#lane-discipline">[captain.md · Lane discipline]</a></blockquote>
+  <h3>纪律 2：单通道（一切经由控制器）</h3>
+  <blockquote>跨线程问题、所有权冲突、新范围、交接——全部穿过 controller，<strong>永不 peer-to-peer</strong>。因为"一个地方持有状态"是可审计性的前提：状态散落在成对的私聊里，你就永远无法回答"编队现在到底在干什么"。</blockquote>
+  <h3>纪律 3：新线程必须经队长</h3>
+  <blockquote>Lane 永远不自己创建线程——想创建就报告 captain，由 captain 创建并纳入编队（简报、读报告、归档都由它负责）。血泪案例写在规则里：一个 lane 曾直接在别的项目里创建了线程，那个线程<strong>不属于任何编队</strong>——没人简报它、没人追踪它、没人能归档它。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#new-threads-join-the-crew">[captain.md]</a></blockquote>
+  <h3>纪律 4：不停下来问"要不要继续"，但四类事必须回来</h3>
+  <blockquote>Lane 不问"该不该继续"，但遇到<strong>新范围、与其他 owner 的冲突、缺权限、需要 owner 拍板的事</strong>四类情况必须回来——且要带回"每个选项是什么、为什么重要、每个答案会怎样、<strong>花多少钱</strong>"。一条门控错误码不算一个提问（"A gate code or a tool's result line alone is not an ask"）。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#lane-discipline">[captain.md]</a></blockquote>
+
+  <h2>六、移植到你的多 Agent 团队：五张设计卡</h2>
+  <ol>
+    <li><strong>决策权矩阵</strong>：按决策类型（不是任务类型）切角色。先列"哪些决策类型永远上浮到人"，其余全部下放并记录。</li>
+    <li><strong>文件即接口，写者唯一</strong>：每份共享文件指定唯一写者；交接用文件不用对话。摘要与日志分离（视图 vs 事实）。</li>
+    <li><strong>契约 = 参数表 + 指针规则 + 原话批准</strong>：规则一行 + 指回上游"家"；引用 owner 原话时必须带日期。</li>
+    <li><strong>单通道 + 单 committer</strong>：跨 agent 的一切经控制器；每个共享资源（一棵树、一份文件、一个分支）唯一写者。</li>
+    <li><strong>新成员准入</strong>：任何新 agent 必须经由管理者创建并登记，杜绝"编队外孤儿"——你在第 2 课课堂问答里学到的"回退有记录"，在这里的对应物是"存在有登记"。</li>
+  </ol>
+
+  <h2>课堂问答：角色提示词写成 AGENTS.md 还是 Skill？</h2>
+  <div class="callout">
+    <p><strong>问：</strong>多 Agent 的提示词写成 AGENTS.md 好，还是写成 skill？</p>
+    <p><strong>答：</strong>不是二选一，是分工——判据是<strong>加载时机</strong>。三层：<strong>AGENTS.md</strong>（每个会话自动进上下文 → 只放环境规则与少量常驻规则，保持在 ~100 行内，官方甚至为只读 agent 做了 2KB digest）；<strong>Skill</strong>（按需加载 → 角色卡的完整流程随便写长，头部 description 写"什么时候用我"——它是路由面）；<strong>TEAM.md/CREW.md</strong>（成员开工时读一次 → 参数 + owner 原话批准 + 规则指针）。</p>
+    <p>三个支撑理由：① 上下文经济学——AGENTS.md 每行都在每个会话付费，岗位手册进宪法是最常见的翻车点；② 路由实测——hook 打开技能 ≈ 必开，项目 CLAUDE.md 约 2/3，用户级仅约 1/3，且措辞按模型分别实测（363 次试验 0 次自开 → 关键步骤上 hook，不靠自觉）；③ 受众隔离——Capy 上 lane 读 CREW.md 而 AGENTS.md 只有 controller 可见，常驻文件也按受众切。</p>
+    <p><strong>判定口诀：</strong>① 这条规则每个会话都要在场？→ AGENTS.md；② 只在扮演某角色时重要？→ Skill；③ 是参数/批准/指针？→ TEAM.md；④ 是 agent 经常跳过的关键步骤？→ 不是文字问题，是强制问题——hook，不是多写一段话。</p>
+    <p><strong>追问：skill 加载时会变成单独一个 Agent 吗？</strong>不会——加载 skill 只是往当前 agent 的上下文注入指令文本，还是同一个大脑、同一份对话历史、同一份预算。三种东西要分清：<strong>Skill</strong> 改变当前 agent 的行为（流程）；<strong>Agent</strong> 创造新的上下文边界（隔离，lane/controller）；<strong>Subagent</strong> 是用完即弃的临时上下文（fresh-eyes 评审、可丢弃的并行）。gstack 的成本纪律全在这条线上：只在三种情况开 subagent（可丢弃的并行 / fresh-eyes / 换模型家族），简报必须命名返回物；绝不用 subagent 跑自己流程里的步骤——某天编队花费的 1/4 来自 subagent 树。落地判据：串行的下一步用 skill（开 agent 等于重付一次上下文重建）；并行或硬隔离才是 agent；"自己审自己写的代码"必须切到 subagent。</p>
+    <p><strong>追问二：同会话先跑 A 角色的 skill，再调 B 角色的 skill，会污染会话吗？</strong>会，且分三种：<strong>指令残留</strong>（两份流程并存，步骤混串）；<strong>推理污染</strong>（最危险——B 读到了 A 的辩护与偏好，"独立一致才是最强信号"）；<strong>注意力稀释</strong>（会话越长遵循越差、成本越高）。解法的关键洞察：gstack 流水线是"每步读上一步写的<strong>文件</strong>"，不是"读聊天"——产出物是接口，聊天记录是垃圾。决策规则：<strong>生产角色可接力</strong>（同会话省钱，但调用时重锚定："只依据 X 文档，此前结论仅视为待验证声明"）；<strong>验证角色必须新上下文</strong>（subagent/新线程，简报只放产出物不放假摘要；gstack 的评审员一律 subagent，outside voice 更是换模型家族做物理级隔离）；<strong>长流程用 context-save/restore</strong>——状态落盘成文件，下一角色从文件恢复而非继承聊天。</p>
+  </div>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>编队按"决策类型"切角色：人拍产品/花费/对外/破坏性；controller 拍其余一切并承担调度；lane 只管自己文件，永不合并。</li>
+    <li>文件即接口：digest（易变视图）与 notes（不可变日志）分离；lane 报告终稿化（Outcome/PR/Needs/Cost/Lesson/Approvals）。</li>
+    <li>CREW.md 契约 = 参数填一次 + 规则指针化 + owner 原话带日期作标准批准 + 永不重编号。</li>
+    <li>四条纪律：文件所有权硬隔离、一切经由控制器、新线程必经队长、只在四类事上停下且带着选项与成本回来。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>对照阅读两份实物：<a href="https://github.com/garrytan/gstack/blob/main/captain/templates/CREW.md">CREW.md 模板</a> 和 <a href="https://github.com/garrytan/gstack/blob/main/captain/templates/report.md">lane 报告模板</a>（约 10 分钟）。读的时候问自己：<strong>"我现在的团队（或计划中的团队）里，这三张文件分别对应什么？缺哪张？"</strong></p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想讨论"你的团队该设几个角色"、或者对"单通道会不会造成 controller 瓶颈"有疑虑，直接说——后者恰好是 merge lane 存在的原因，值得展开聊。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 6 课 · 多 Agent 编队（下）</strong>：READY 契约在编队层的运行、merge train（一列火车一次门控）、队列清空与"无孤儿工作"——gstack 如何让并行不产生烂尾楼。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 5 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '编队三个角色的边界是按什么切的？',
+    options: ['按技术栈（前端/后端/运维）', '按决策类型（产品与花费归人，其余归 controller，lane 只管自己文件）', '按文件数量平均分配', '按模型能力强弱'],
+    answer: 1,
+    explain: 'Owner 只拍"只有人能拍"的板（产品、超限花费、对外发布、破坏性操作）；controller 拍其余一切；lane 只管被分配的文件。角色边界是决策权矩阵，不是任务分工表。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#roles">captain.md · Roles</a>'
+  },
+  {
+    q: 'merge lane（可选第四角色）存在的原因是：',
+    options: ['多一个 reviewer 更保险', 'Captain 每次被唤醒要重读全部上下文，空闲超五分钟缓存失效、成本约 8 倍——盯 PR 这种高频琐碎的活外包出去更省钱', 'Controller 不懂 CI', '官方文档没给原因'],
+    answer: 1,
+    explain: '把 PR/CI 盯守外包给专职 lane，Captain 退订 PR 通知，只接收三种汇报（已落地/需决策的红检查/阻塞）。其他 lane 仍然负责自己 PR 的 CI 直到 READY——所以 CI 唤醒的是能行动的 lane，永远不是 Captain。'
+  },
+  {
+    q: 'DIGEST.md 与 NOTES.md 分离的设计意图是：',
+    options: ['两个文件分给两个人写', '摘要是每轮重写的易变视图，NOTES 是 append-only 的不可变日志——摘要错了能回溯到日志修正', 'DIGEST 给人看，NOTES 给模型看', '避免文件太大'],
+    answer: 1,
+    explain: '视图与事实分离：DIGEST（Needs you / New / In progress）每轮从 NOTES 派生重写；NOTES 是带时间戳的 append-only 日志。这让你永远能回答"编队现在在干什么"且能审计。',
+  },
+  {
+    q: 'CREW.md 规则里"Home: 路径"的设计原则是：',
+    options: ['规则全文复制进 CREW.md，Home 只是出处标注', '规则只写一行并指回它在 gstack 里的"家"——只在编队文件里存在的规则是上游缺口，正确做法是写回上游再指过来', 'Home 是规则的主页链接，仅装饰用', '每条规则必须配一个代码示例'],
+    answer: 1,
+    explain: '"A rule that exists only in a crew\'s file is a gap in gstack." 指针优于复制：避免每个编队各自维护一份会漂移的规则副本。另外 owner 的标准批准必须带日期与原话，"没有日期与原话支撑的规则只是 controller 的自作主张"。<a href="https://github.com/garrytan/gstack/blob/main/captain/templates/CREW.md">CREW.md 模板</a>'
+  },
+  {
+    q: 'Lane 遇到哪种情况<strong>不必</strong>停下来回报 controller？',
+    options: ['接到了一个新的工作范围', '发现自己需要另一个 lane 拥有的文件', '发现自己缺执行权限', '想知道"要不要继续干下去"'],
+    answer: 3,
+    explain: '"A lane never stops to ask whether to continue." 必须回来的是四类事：新范围、与其他 owner 的冲突、缺权限、需要 owner 决策的事——且要带着每个选项及其成本回来。而"要不要继续"本身就是默认答案：继续。<a href="https://github.com/garrytan/gstack/blob/main/crew/docs/captain.md#lane-discipline">captain.md · Lane discipline</a>'
+  }
+]);
+</script>
+</body>
+</html>

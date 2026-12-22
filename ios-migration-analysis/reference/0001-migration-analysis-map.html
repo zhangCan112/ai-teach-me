@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>参考手册 0001 · 迁移分析方法地图</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../RESOURCES.md">资源库</a> · <a href="../lessons/0001-migration-analysis-produces-decisions.html">第 1 课</a></span>
+  <span>参考手册 · 随课程更新</span>
+</header>
+
+<h1>迁移分析方法地图</h1>
+<p class="subtitle">同语言 · 换框架 · 改组织结构 —— 一页看清全流程。打印友好。</p>
+
+<div class="box">
+  <div class="box-title">全景</div>
+  <p style="margin:0"><strong>三份交付物</strong>（现状地图 → 差距分析 → 策略与路线图）由<strong>六个阶段</strong>产出。阶段 0 定生死，阶段 1–2 定边界，阶段 3–5 定执行。课程按阶段逐个展开。</p>
+</div>
+
+<h2><span class="secno">0</span>定性：该不该迁，怎么迁</h2>
+
+<p>产出：一页纸的定性结论（增量 / 重写 / 不迁 + 理由 + 触发重评条件）。</p>
+
+<table>
+  <tr><th>信号</th><th>指向增量绞杀</th><th>指向整体重写</th><th>指向暂不迁移</th></tr>
+  <tr><td>规模</td><td>大（>5 万行 / 多团队）</td><td>小（<2 万行）</td><td>任意</td></tr>
+  <tr><td>变更频率</td><td>高频发版</td><td>低频</td><td>极低 / 接近冻结</td></tr>
+  <tr><td>剩余生命周期</td><td>长</td><td>长</td><td><strong>短（EOL 可见）</strong></td></tr>
+  <tr><td>隐性知识</td><td>多（只有代码知道）</td><td>少（有文档/规格）</td><td>多但无人在意</td></tr>
+  <tr><td>痛点</td><td>具体（效率/质量/招聘）</td><td>具体</td><td><strong>说不清</strong></td></tr>
+</table>
+
+<p>铁律：规模×复杂度×隐性知识越大，越不能大爆炸（Fowler）；小而清晰的系统重写更划算（AWS）；收益覆盖不了成本时，"不迁 + 守门条件"是专业答案。</p>
+
+<h2><span class="secno">1</span>现状地图：站在哪</h2>
+
+<table>
+  <tr><th>盘点维度</th><th>关键问题</th><th>iOS 手段</th></tr>
+  <tr><td>规模</td><td>多少行/文件？Swift-ObjC 比例？</td><td><code>cloc</code>、<code>swiftlint</code> 统计</td></tr>
+  <tr><td>模块与依赖</td><td>谁依赖谁？有没有环？</td><td>import 图、<code>swift package dump-package</code>、Structure Tool</td></tr>
+  <tr><td>变更热区</td><td>哪里改动最频繁？谁是稳定区？</td><td><code>git log --format=</code> 按目录聚合（第 2 课实演）</td></tr>
+  <tr><td>测试覆盖</td><td>哪层有网？哪里裸奔？</td><td>coverage 报告按模块拆分</td></tr>
+  <tr><td>风险点</td><td>支付/账号/推送等高危区在哪？</td><td>与业务方访谈交叉验证</td></tr>
+  <tr><td>人的地图</td><td>谁懂哪块？ Conway 边界在哪？</td><td>CODEOWNERS、提交历史聚类</td></tr>
+</table>
+
+<h2><span class="secno">2</span>目标与差距：跨多远，从哪下刀</h2>
+
+<ul>
+  <li><strong>目标架构</strong>：一页纸说清目标态（框架、架构模式、模块结构）——说不清就还没想清。</li>
+  <li><strong>差距矩阵</strong>：现状每一项 × 目标每一项，逐格标注"已达标 / 可原地改造 / 必须迁移"。</li>
+  <li><strong>接缝（seam）识别</strong>：在哪里可以不改此处代码而改变系统行为（Feathers）？UI 边界（VC↔View）、数据边界（repository）、导航边界是 iOS 三大高价值接缝。</li>
+  <li><strong>切片（slice）划分</strong>：以功能/页面为单位端到端切，不按文件/层切。</li>
+</ul>
+
+<h2><span class="secno">3</span>策略与路线图：怎么走</h2>
+
+<ul>
+  <li><strong>排序原则</strong>：叶子优先（低耦合、低风险先走，建立肌肉记忆）→ 热区优先（高变更区早迁，减少双栈维护）——两者冲突时按风险预算裁决。</li>
+  <li><strong>绞杀三步</strong>（AWS）：Transform → Coexist → Eliminate。共存期旧实现保留为回滚路径，新实现验证后才清除。</li>
+  <li><strong>分阶段范例</strong>（Airbnb）：叶子组件 → 整页 → 导航层。每阶段独立产生价值，失败可止步于任一阶段。</li>
+  <li><strong>里程碑</strong>：以"可观测指标"定义（如：新页面占比、构建时长、崩溃率），不以"完成 X%"定义。</li>
+</ul>
+
+<h2><span class="secno">4</span>共存工程：桥怎么搭</h2>
+
+<table>
+  <tr><th>桥接需求</th><th>iOS 手段</th><th>备注</th></tr>
+  <tr><td>SwiftUI 页面进 UIKit 栈</td><td><code>UIHostingController</code></td><td>增量迁移的主力路径</td></tr>
+  <tr><td>UIKit 视图进 SwiftUI</td><td><code>UIViewRepresentable</code> / <code>UIViewControllerRepresentable</code></td><td>包裹暂不迁移的复杂控件</td></tr>
+  <tr><td>列表单元格混排</td><td><code>UIHostingConfiguration</code></td><td>单元格级渐进</td></tr>
+  <tr><td>状态流跨边界</td><td>Observation / <code>ObservableObject</code></td><td>WWDC26：UIKit 已可参与 Observation</td></tr>
+  <tr><td>行为安全网</td><td>特征测试（characterization test）</td><td>迁哪个切片，先锁哪个切片的实际行为</td></tr>
+  <tr><td>依赖倒置</td><td>协议 + 适配层（façade）</td><td>过渡架构，迁完即拆</td></tr>
+</table>
+
+<h2><span class="secno">5</span>风险与治理：何时停，谁拍板</h2>
+
+<ul>
+  <li><strong>风险登记册字段</strong>：风险描述 / 概率 / 影响 / 缓解 / 回滚预案 / 负责人 / 状态。活文档，每个评审节点更新。</li>
+  <li><strong>度量门禁</strong>（Airbnb 范例）：页面性能分、滚动卡顿率、崩溃率、构建时长——迁移不得使其倒退。</li>
+  <li><strong>回滚单位</strong>：任何切片必须可独立回滚；不可回滚的切片必须拆到可回滚为止。</li>
+  <li><strong>组织维度</strong>（Conway）：模块边界要向团队边界对齐，否则会被组织引力慢慢拉回旧形状。</li>
+</ul>
+
+<h2>反模式清单（一票否决项）</h2>
+
+<table>
+  <tr><th>反模式</th><th>为什么致命</th><th>出处</th></tr>
+  <tr><td>"原样再造"式重写</td><td>大量行为没人要，且细节搞不清</td><td>Fowler</td></tr>
+  <tr><td>以"100% 新架构"为目标</td><td>稳定低频页面不迁才是最优解，目标是"对的边界"不是 100%</td><td>业界共识 / DEVSFLOW</td></tr>
+  <tr><td>共享 utils 巨型模块</td><td>耦合灾难，无人拥有</td><td>Wayfair 教训</td></tr>
+  <tr><td>网络模型集中一模块</td><td>Product 类膨胀成所有用例的并集</td><td>Wayfair 教训</td></tr>
+  <tr><td>先迁最难的核心</td><td>第一个切片就应建立信心，而非考验勇气</td><td>AWS 指南</td></tr>
+  <tr><td>迁移期间不补特征测试</td><td>没有安全网的高空作业</td><td>Feathers</td></tr>
+</table>
+
+<hr>
+
+<h2>交付物验收清单</h2>
+
+<ul>
+  <li>☐ 定性结论一页纸（增量/重写/不迁 + 理由 + 重评条件）</li>
+  <li>☐ 现状地图：六维盘点齐 + 依赖图 + 变更热区图</li>
+  <li>☐ 差距矩阵 + 接缝清单 + 切片清单</li>
+  <li>☐ 路线图：切片排序 + 里程碑（可观测指标）+ 团队产能假设</li>
+  <li>☐ 风险登记册首版 + 度量门禁定义 + 回滚策略</li>
+  <li>☐ 管理层摘要：三分钟讲清 why-what-cost-when</li>
+</ul>
+
+<footer>
+  依据：Fowler <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">Strangler Fig</a> 及 <a href="https://martinfowler.com/articles/patterns-legacy-displacement/">Patterns of Legacy Displacement</a> · Feathers《修改代码的艺术》 · <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html">AWS 绞杀者模式指南</a> · <a href="https://learn.microsoft.com/azure/architecture/patterns/strangler">Azure 架构中心</a> · <a href="https://medium.com/airbnb-engineering/unlocking-swiftui-at-airbnb-ea58f50cde49">Airbnb SwiftUI 迁移</a> · <a href="https://www.infoq.com/news/2025/06/tripadvisor-tca-migration">Tripadvisor TCA 迁移</a> · <a href="https://eng.wealthfront.com/2026/03/02/xcodegen-and-the-quest-to-modularize-the-wealthfront-ios-app/">Wealthfront 模块化</a> · <a href="https://www.aboutwayfair.com/tech-blog/app-modularization-at-wayfair-how-we-unlocked-our-code-and-android-and-ios-teams-at-scale">Wayfair 模块化</a> · <a href="https://developer.apple.com/swiftui">Apple SwiftUI 增量采用</a><br>
+  术语以 <a href="../GLOSSARY.md">GLOSSARY.md</a> 为准 · 课程目录见 <a href="../NOTES.md">NOTES.md</a>
+</footer>
+
+</main>
+</body>
+</html>

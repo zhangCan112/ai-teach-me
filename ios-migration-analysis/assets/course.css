@@ -1,0 +1,269 @@
+/* ============================================================
+   course.css — 迁移分析课程的共享样式表
+   所有课程(lessons/)与参考手册(reference/)统一引用。
+   风格：Tufte 式排版 —— 米白纸面、衬线正文、充裕留白、
+   旁注(sidenote)、印刷友好。
+   ============================================================ */
+
+:root {
+  --paper: #fffdf7;
+  --ink: #1a1a1a;
+  --ink-soft: #555;
+  --accent: #0f6b5c;        /* 深青绿：主强调色 */
+  --accent-soft: #e3efec;
+  --rule: #d8d2c4;          /* 分隔线 */
+  --code-bg: #f4f1e8;
+  --good: #1a7f37;
+  --good-bg: #e9f5ec;
+  --warn: #9a6700;
+  --warn-bg: #fdf3d7;
+  --bad: #c0392b;
+  --bad-bg: #fdecea;
+  --serif: Georgia, "Source Han Serif SC", "Noto Serif SC", "Songti SC",
+           STSong, SimSun, serif;
+  --sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+          "Noto Sans SC", sans-serif;
+  --mono: "SF Mono", "Cascadia Code", Consolas, "JetBrains Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 17px; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  line-height: 1.75;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- 版心 ---------- */
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 6rem;
+}
+
+/* ---------- 顶部 ---------- */
+.course-header {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: .8rem;
+  margin-bottom: 2.5rem;
+  font-family: var(--sans);
+  font-size: .8rem;
+  letter-spacing: .08em;
+  color: var(--ink-soft);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.course-header a { color: var(--accent); text-decoration: none; }
+.course-header a:hover { text-decoration: underline; }
+
+/* ---------- 标题 ---------- */
+h1 {
+  font-size: 2.1rem;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 0 0 .4rem;
+  letter-spacing: .01em;
+}
+.subtitle {
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  margin: 0 0 2rem;
+}
+h2 {
+  font-size: 1.35rem;
+  margin: 3rem 0 .8rem;
+  padding-top: .4rem;
+}
+h2 .secno {
+  color: var(--accent);
+  font-style: italic;
+  margin-right: .5rem;
+}
+h3 { font-size: 1.08rem; margin: 1.8rem 0 .5rem; }
+
+/* ---------- 正文元素 ---------- */
+p { margin: 0 0 1.1rem; }
+
+a { color: var(--accent); }
+
+strong { font-weight: 700; }
+em { font-style: italic; }
+
+blockquote {
+  margin: 1.5rem 0;
+  padding: .2rem 0 .2rem 1.2rem;
+  border-left: 3px solid var(--accent);
+  color: var(--ink-soft);
+  font-style: italic;
+}
+blockquote .who {
+  display: block;
+  font-style: normal;
+  font-size: .85rem;
+  margin-top: .4rem;
+  color: var(--ink);
+}
+
+code, kbd {
+  font-family: var(--mono);
+  font-size: .85em;
+  background: var(--code-bg);
+  padding: .12em .35em;
+  border-radius: 3px;
+}
+
+pre {
+  background: var(--code-bg);
+  padding: 1rem 1.2rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+pre code { background: none; padding: 0; }
+
+hr { border: none; border-top: 1px solid var(--rule); margin: 3rem 0; }
+
+/* ---------- 旁注（Tufte sidenote 的简化版） ---------- */
+.sidenote {
+  font-size: .82rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  padding-top: .4rem;
+  margin: 1.2rem 0;
+  font-family: var(--sans);
+}
+.sidenote .sn-label { color: var(--accent); font-weight: 600; }
+
+/* ---------- 盒子组件 ---------- */
+.box {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 1.1rem 1.3rem;
+  margin: 1.6rem 0;
+  background: #fffef9;
+}
+.box .box-title {
+  font-family: var(--sans);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: .5rem;
+}
+.box.mission { border-left: 4px solid var(--accent); }
+.box.cite {
+  font-size: .88rem;
+  color: var(--ink-soft);
+  background: var(--accent-soft);
+  border: none;
+  border-left: 4px solid var(--accent);
+}
+
+/* ---------- 表格 ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+  margin: 1.5rem 0;
+  font-family: var(--sans);
+}
+th {
+  text-align: left;
+  border-bottom: 2px solid var(--ink);
+  padding: .45rem .6rem .45rem 0;
+  font-size: .8rem;
+  letter-spacing: .05em;
+}
+td {
+  border-bottom: 1px solid var(--rule);
+  padding: .55rem .6rem .55rem 0;
+  vertical-align: top;
+}
+td:first-child { white-space: nowrap; font-weight: 600; }
+
+/* ---------- 三栏卡片 ---------- */
+.cards3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 1.6rem 0;
+}
+.cards3 .card {
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 1rem 1.1rem;
+  font-size: .92rem;
+}
+.cards3 .card h4 {
+  margin: 0 0 .5rem;
+  font-size: .95rem;
+}
+.cards3 .card p { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+
+/* ---------- 练习区 ---------- */
+.practice {
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  margin: 3rem 0;
+  background: #fffef9;
+}
+.practice > header {
+  font-family: var(--sans);
+  background: var(--ink);
+  color: var(--paper);
+  padding: .7rem 1.3rem;
+  font-size: .82rem;
+  letter-spacing: .12em;
+  border-radius: 8px 8px 0 0;
+}
+.practice > .body { padding: 1.3rem 1.5rem 1.6rem; }
+
+/* ---------- 页脚 ---------- */
+footer {
+  margin-top: 4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: .78rem;
+  color: var(--ink-soft);
+}
+footer ol { padding-left: 1.2rem; }
+footer li { margin-bottom: .3rem; }
+
+/* ---------- 下一课 / 导航 ---------- */
+.nextup {
+  font-family: var(--sans);
+  font-size: .9rem;
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+  padding: 1rem 1.3rem;
+  margin: 2.5rem 0;
+  color: var(--ink-soft);
+}
+.nextup a { font-weight: 600; }
+.planned { color: var(--ink-soft); font-style: italic; }
+a.planned { pointer-events: none; color: #999; text-decoration: line-through; }
+a.planned::after { content: "（规划中）"; text-decoration: none; font-style: italic; }
+
+/* ---------- 印刷 ---------- */
+@media print {
+  html { font-size: 11pt; }
+  body { background: #fff; }
+  main { max-width: none; padding: 0; }
+  .practice, .no-print { display: none; }
+  a { color: var(--ink); text-decoration: none; }
+  footer { font-size: .7rem; }
+  h2 { page-break-after: avoid; }
+  .box, .cards3 .card { page-break-inside: avoid; }
+}

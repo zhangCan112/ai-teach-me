@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课 · ICM：文件夹结构即 Agent 架构</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">ICM 学习课程 · 第 1 课 · 约 15 分钟</span>
+  <h1>ICM：文件夹结构即 Agent 架构</h1>
+  <p class="lede">跨天长任务里 AI 聊着聊着就忘规矩、越改越乱——这一课讲一个"不写编排框架"的答案：icm-architect。它的母方法叫 <span class="term">ICM（Interpretable Context Methodology，可解释上下文方法论）</span>，核心主张一句话：<strong>你不需要多 Agent 框架，你需要一个在正确时刻读正确文件的 Agent。</strong></p>
+
+  <div class="callout">
+    <p><strong>这是一门独立课程的开篇。</strong>你要解决的问题：让 AI 干跨天长任务时，聊着聊着忘规矩、越改越乱。ICM 给出的答案是"不写编排框架，用文件夹结构"。本课程路线（见 <code>../MISSION.md</code>）：原理 → 十条不变量 → 动手写合同 → Build / Restructure 实战 → 用 ICM 管一个真实跨天任务。第 9 节留了一段与 dsh 框架的对比（选修，上过 dsh 课的收获更大）。本文所有论断均来自论文、ICM 方法论仓库与 icm-architect 的 SKILL.md（见文末来源），非模型记忆。</p>
+  </div>
+
+  <h2>一、它要解决什么问题</h2>
+  <p>论文开头的判断：<strong>多 Agent 框架（AutoGen、LangChain、CrewAI 这类）擅长并发复杂系统，但对"串行 + 每步有人把关"的工作流来说，它们引入了问题本身不需要的工程开销</strong>——改一步顺序、换一句提示词，都得动代码、懂抽象、重新部署。<a class="cite" href="https://arxiv.org/abs/2603.16021">[arXiv:2603.16021 · 摘要]</a></p>
+  <p>而你的痛点——"聊久了忘规矩、越改越乱"——在 ICM 眼里是同一个问题的另一种症状：<strong>上下文要么被全量塞进一个 prompt，要么靠模型的记忆和自觉</strong>。全量塞，3 万到 5 万 token 时模型就开始"丢重点"（论文原话：模型开始 losing track of what matters）；靠记忆，跨天必然漂移。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">[ICM README · How It Works]</a></p>
+  <p>ICM 的解法几乎朴素到不值得写下来：<strong>如果每个阶段的提示词和上下文本来就是组织良好的文件夹里的文件，那一个 Agent 在正确时刻读正确文件就够了。文件夹结构本身告诉它每一步该干什么。</strong>作者称之为"先退后进"——1970 年代 Unix 管道的三条老原则（程序只做一件事、上一步输出是下一步输入、纯文本是通用接口）直接搬到 Agent 编排上。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#why-this-exists">[ICM README · Why This Exists]</a></p>
+
+  <h2>二、五个设计原则</h2>
+  <ul class="takeaways">
+    <li><strong>一个阶段，一件事</strong>（Unix / Parnas 信息隐藏）：研究阶段不写作，写作阶段不构建。</li>
+    <li><strong>纯文本即接口</strong>：阶段之间用 Markdown 文件通信。无二进制格式、无数据库连接。任何能读文本的工具都能参与，任何能开编辑器的人都能审查。</li>
+    <li><strong>分层加载上下文</strong>：Agent 只加载当前阶段需要的上下文。论文称之为"预防而非压缩"（prevention rather than compression）。</li>
+    <li><strong>每个输出都是可编辑面</strong>：中间产物是人可以打开、改、保存的文件；下一阶段读到的就是你改过的版本。</li>
+    <li><strong>配置工厂，不配置产品</strong>：品牌、语气、规范这类"每次运行都一样"的东西配置一次；每次运行只产出新的交付物。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#design-principles">[ICM README · Design Principles]</a></li>
+  </ul>
+
+  <h2>三、核心机制：五层上下文，按需向下读</h2>
+  <p>这是 ICM 最值得记住的一张表——Agent 像下楼梯一样逐层读，<strong>拿到需要的就停</strong>：<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">[ICM README · 五层]</a></p>
+  <table>
+    <tr><th>层</th><th>文件</th><th>回答的问题</th><th>何时加载</th></tr>
+    <tr><td>Layer 0</td><td><code>AGENTS.md</code> / <code>CLAUDE.md</code></td><td>"我在哪？"</td><td>始终加载（约 800 token）</td></tr>
+    <tr><td>Layer 1</td><td>根 <code>CONTEXT.md</code></td><td>"我去哪？"（任务路由）</td><td>进入时读（约 300 token）</td></tr>
+    <tr><td>Layer 2</td><td>阶段 <code>CONTEXT.md</code></td><td>"我做什么？"（阶段合同）</td><td>每任务读（约 200–500 token）</td></tr>
+    <tr><td>Layer 3</td><td>references / <code>_config/</code></td><td>"什么规则约束我？"</td><td>按合同选择性地加载</td></tr>
+    <tr><td>Layer 4</td><td>output / 输入材料</td><td>"我在处理什么？"</td><td>按合同选择性地加载</td></tr>
+  </table>
+  <p><strong>Layer 3 与 Layer 4 的区分是整个方法的关键一刀</strong>，因为它们对模型的要求不同：Layer 3 是"工厂"——品牌、语气、规范、领域知识，一次配置、跨次复用，模型要把它<em>内化为约束</em>（"照这样写"）；Layer 4 是"产品"——上一阶段的输出、本次的素材，每次都新，模型要把它<em>当作输入来加工</em>（"把这份研究变成脚本"）。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">[ICM README]</a></p>
+  <p>效果：任何一个阶段实际送进模型的上下文通常在 <strong>2,000–8,000 token</strong>，而"把所有指令 + 所有参考 + 所有历史输出全塞一个 prompt"的做法轻易到 30,000–50,000 token——恰好越过模型开始失焦的区间。</p>
+  <blockquote>这就是对你"跨天忘规矩"的直接回答：规矩不该住在对话记忆里，该住在 Layer 3 的文件里——<strong>每一段新会话都重新从文件里读到规矩，而不是指望它记得</strong>。</blockquote>
+
+  <h2>四、文件系统替框架干了哪四件事</h2>
+  <p>论文里最凝练的一句总结：<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">[ICM README]</a></p>
+  <table>
+    <tr><th>框架通常用代码实现…</th><th>ICM 里由谁实现</th></tr>
+    <tr><td>阶段编排 / 顺序控制</td><td>文件夹编号（<code>01-research/</code> → <code>02-script/</code> → <code>03-production/</code>）</td></tr>
+    <tr><td>上下文作用域</td><td>文件夹层级（离根越近越通用，越深越具体）</td></tr>
+    <tr><td>状态管理</td><td>磁盘上的文件本身（状态即文件系统）</td></tr>
+    <tr><td>阶段间协作</td><td>上一阶段 <code>output/</code> = 下一阶段 <code>input/</code>（管道交接）</td></tr>
+  </table>
+  <p>icm-architect 的 SKILL.md 把这套结构压缩成<strong>三个原语</strong>，一切工作区都是它们的组合：</p>
+  <ul>
+    <li><span class="term">Sequence（序列）</span>：编号文件夹，每步的 <code>output/</code> 是下一步的输入；</li>
+    <li><span class="term">Shelf（架子）</span>：一摞"同形状"文件的文件夹，每个都从同一个模板复制而来；</li>
+    <li><span class="term">Catalog（目录簿）</span>：只指路、不存内容的小文件——<code>AGENTS.md</code>、各级 <code>CONTEXT.md</code>、生成的索引。</li>
+  </ul>
+  <p>常见形态是原语之上的"配方"：<strong>Pipeline</strong>（重复流水线，每次产一个交付物）、<strong>Record library</strong>（记录随时间累积，如客户档案）、<strong>Knowledge bundle</strong>（产品就是知识本身）、<strong>Context map</strong>（描绘一个组织的 consumes/produces）、<strong>System map</strong>（给后续 Agent 要编辑的代码树画地图）。它们可以自由嵌套。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md">[SKILL.md · Three primitives / Forms]</a></p>
+
+  <h2>五、阶段合同：Inputs / Process / Outputs / Check</h2>
+  <p>每个工作文件夹里放一份 <code>CONTEXT.md</code>——<strong>它读什么、它做什么、它写什么、它怎么被检查</strong>。其中 Inputs 表是控制点：精确到"哪个文件的哪个 section"，而不是整个文件。没有这一步，Agent 要么全加载、要么瞎猜；有了它，选择变得显式、可编辑、可审计。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#stage-contracts">[ICM README · Stage Contracts]</a></p>
+  <pre><code>## Inputs
+| 来源       | 路径                          | 范围         | 为什么 |
+|-----------|-------------------------------|-------------|--------|
+| 上一阶段   | ../01-research/output/        | 全部文件     | 素材   |
+| 语气规范   | ../../_config/voice-rules.md  | Voice 一节   | 语气   |
+
+## Process
+1. 读研究产出 → 2. 定叙事角度 → 3. 按 voice-rules 写脚本 → 4. 跑审计 → 5. 存入 output/
+
+## Outputs
+| 产物   | 位置                  | 格式          |
+|-------|-----------------------|--------------|
+| 脚本   | output/[slug]-script.md | Markdown+元数据 |
+</code></pre>
+  <p><strong>每一步都必须停在检查点</strong>：一个"人、脚本或小模型"按合同里 <code>## Check</code> 一节把关；非人的检查通过后在旁边写一个 <code>check.md</code>，首行 <code>pass</code> 或 <code>fail: 原因</code>，fail 就地停下。<strong>停，本身就是设计目的</strong>——在这里抓住的错误转弯，不会被下一步放大。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-invariants">[SKILL.md · 不变量 6]</a> 创造性阶段还要求至少一个 checkpoint（人介入改向）和一个 audit（Agent 写出前自跑的质量清单）。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#stage-contracts">[ICM README]</a></p>
+
+  <h2>六、Walk Test：失忆测试</h2>
+  <p>怎么知道一个工作区搭得对不对？SKILL.md 给出的验收方式叫 <span class="term">Walk Test（走查测试）</span>——<strong>假装自己是一个毫无记忆的新 Agent，冷启动走一遍</strong>：<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-walk-test">[SKILL.md · Walk Test]</a></p>
+  <ul class="takeaways">
+    <li>打开根目录：只读入口文件加最多两次读取，能回答"我在哪、这个任务我去哪"吗？</li>
+    <li>随便挑一个工作文件夹：它的合同写明了精确的输入路径、要干什么、输出到哪、怎么检查吗？</li>
+    <li><strong>只看磁盘上有什么</strong>（包括 <code>check.md</code> 的结论），能说出系统当前状态吗？</li>
+    <li>有没有哪个"指路文件"偷偷夹带了内容？（指路的不存内容，内容搬去架子、留下指针）</li>
+    <li>有没有哪条事实存在两处？（选一个家，另一处改成链接）</li>
+    <li>一份合同 + 它的输入，压得住约 8,000 token 吗？</li>
+  </ul>
+  <p>哪条不过，就<strong>改结构</strong>——不是写更多解释，而是搬文件、拆文件，直到失忆者能走通。这正好回应你的场景：跨天任务的"新一天"，就是一次 Walk Test 的现场重演——昨天的记忆不存在，今天的全部依据就在文件夹里。</p>
+
+  <h2>七、两种模式与一条护栏</h2>
+  <p>icm-architect 这个"Agent Skill"本体只做两件事：<a class="cite" href="https://github.com/RinDig/icm-architect#whats-inside">[icm-architect README]</a></p>
+  <ul>
+    <li><strong>Build 模式</strong>：从对话里<em>提取</em>你描述工作时已经存在的结构——你的停顿就是阶段边界，你的"我总要先检查 X"就是 Check，你的"每次都得按 Z 的语气"就是工厂材料——然后选形态，搭<em>最小</em>能承载工作的结构。</li>
+    <li><strong>Restructure 模式</strong>：审计既有目录，把每个文件分类成五角色（Catalog 指路 / Contract 合同 / Factory 工厂 / Product 产品 / Dead 死物），先找出谁引用它再提议搬移，经你批准后"先复制、验证、后删除"，最后用 Walk Test 验收。</li>
+  </ul>
+  <div class="callout">
+    <p><strong>最重要的护栏：别过度结构化。</strong>SKILL.md 给了一条阶梯：先是对话，然后是一条存下来的提示词或 skill，最后才轮到"文件夹 + 一个 Agent"。<strong>只有当下面的台阶真的被自动化、且在重复发生时才往上爬。</strong>"给做过两次的事建工作区"是脚手架，不是架构。<a class="cite" href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#guardrails">[SKILL.md · Guardrails]</a></p>
+  </div>
+
+  <h2>八、边界：它在哪里认输</h2>
+  <p>论文和 SKILL.md 都明确不吹万能，三类场景 ICM 真的输：<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#where-this-does-not-work">[ICM README · Where This Does Not Work]</a></p>
+  <ul class="takeaways">
+    <li><strong>实时多 Agent 协作</strong>：紧循环里需要消息传递基础设施，文件交接太慢；</li>
+    <li><strong>高并发多用户</strong>：需要队列、状态隔离和部署设施，ICM 是 local-first 的；</li>
+    <li><strong>自动化中途分支</strong>：流水线中间要程序自动决定下一步走向时很别扭——人可以站在阶段之间做分支决策，自动化分支就得写脚本，而写脚本就开始变成框架本身了。</li>
+  </ul>
+  <p>它适合的画像恰好是反面：<strong>串行、每步可人审、可重复</strong>的知识工作——内容生产流水线、研究分析、报告生成、教学材料开发。</p>
+
+  <h2>九、选修对比：ICM vs dsh，编排住在哪</h2>
+  <p>如果你也上 dsh（DeepSeek Harness / Cordis）那门课，这一节是两次学习互相照亮的时刻；没上过也不影响主线。同一问题——"编排逻辑住在哪"——有两个极端答案：</p>
+  <table>
+    <tr><th>维度</th><td>dsh（Cordis）</td><td>ICM</td></tr>
+    <tr><td>编排住哪</td><td>代码与配置：插件、事件、ctx 服务键、patch 层</td><td>文件系统：编号文件夹、合同 Markdown、纯文本交接</td></tr>
+    <tr><td>粒度单元</td><td>插件（声明 inject / 提供服务）</td><td>阶段（声明 Inputs / Process / Outputs / Check）</td></tr>
+    <tr><td>改动成本</td><td>写 patch / 改插件，需懂配置分层</td><td>改一个 Markdown 文件，人能直接读改</td></tr>
+    <tr><td>状态</td><td>运行时服务与事件流</td><td>磁盘文件，天然可 diff、可 Git、可版本化</td></tr>
+    <tr><td>透明度</td><td>靠 <code>--dump-config</code> 等工具"现形"</td><td>玻璃箱：每个中间产物本来就是可读文件</td></tr>
+    <tr><td>擅长</td><td>复杂、并发、需要代码级接缝的系统</td><td>串行、人在环、可重复的工作流</td></tr>
+  </table>
+  <p>两边的共同点也值得看见：dsh 的"上下文按需注入"与 ICM 的"五层按需加载"是同一个思想（预防而非压缩）；ICM 的"规范是合同、规范定义 WHAT 不定义 HOW"与 dsh 课第 4 课讲的"能力接缝"（capability seams）如出一辙。另外注意 ICM 与 MCP 互补而非竞争：MCP 管 Agent 与外部工具的接入，ICM 管多阶段工作流中上下文的结构与投递。<a class="cite" href="https://github.com/RinDig/Interpretable-Context-Methodology#a-note-on-mcp">[ICM README · A Note on MCP]</a></p>
+
+  <h2>十、检查你的理解</h2>
+  <div id="quiz"></div>
+
+  <div class="callout">
+    <p><strong>下一步（可选，10 分钟）</strong>：打开 <a href="https://github.com/RinDig/icm-architect">icm-architect 仓库</a>，通读 <code>SKILL.md</code> 的"Ten invariants"一节，然后回到你自己某个真实项目目录，问一句 Walk Test 的第一问："一个失忆的 Agent 打开根目录，能只凭文件回答'我在哪、我去哪'吗？"把答案告诉我，我们下一课用 ICM 眼光审你的真实目录。</p>
+    <p><strong>任何不清楚的地方，随时回来问我</strong>——我是你的老师，概念卡住、想看论文某段的精读、想动手搭一个工作区，都可以直接开口。</p>
+  </div>
+
+  <div class="next-up">
+    <h2>本课收获</h2>
+    <ul class="takeaways">
+      <li>ICM 的赌注：<strong>结构替代码</strong>——编号文件夹管顺序，层级管上下文作用域，Markdown 文件管状态，文件夹交接管协作。</li>
+      <li>五层加载（AGENTS.md → 根 CONTEXT.md → 阶段合同 → 工厂参考 → 本次产物），每阶段 2k–8k token，预防胜于压缩。</li>
+      <li>规矩住在文件里而不是记忆里——这正是跨天长任务不漂移的机制。</li>
+      <li>每步必有检查点，fail 就停；Walk Test 用"失忆 Agent"验收结构本身。</li>
+      <li>适用串行 + 人在环 + 可重复；实时协作、高并发、自动分支是它的认输线。</li>
+    </ul>
+    <p><strong>本课首选精读来源</strong>：论文 <a href="https://arxiv.org/abs/2603.16021">Interpretable Context Methodology: Folder Structure as Agentic Architecture（arXiv:2603.16021）</a>——28 页、5 图 2 表，MIT 协议；只想快速把握读摘要 + 第 3 节的五层模型即可。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span><a href="0002-ten-invariants.html">下一课 → 十条不变量精讲</a></span>
+    <span><a href="../reference/icm-cheatsheet.html">ICM 速查表</a></span>
+  </footer>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+ICMQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '在 ICM 里，"编排"这件工作由谁完成？',
+    options: ['框架代码负责协调调度', '文件系统承担结构约定', '大模型临场的直觉判断', '云端状态机自动排调度'],
+    answer: 1,
+    explain: 'ICM 的核心主张：文件系统替框架干四件事——编号文件夹管顺序、文件夹层级管上下文作用域、磁盘文件管状态、上一阶段 output/ 是下一阶段 input/ 管协作。一个 Agent 在正确时刻读正确文件，就够了一个多 Agent 框架的活。<a href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">ICM README · How It Works</a>'
+  },
+  {
+    q: '五层里的 Layer 3（references / _config）属于哪类材料？',
+    options: ['每一次运行新产出的工作产物', '由脚本来自动生成的派生索引', '一次配置长期复用的参考材料', '加载前必须解压的二进制资产'],
+    answer: 2,
+    explain: 'Layer 3 是"工厂"：品牌、语气、规范、领域知识——一次配置、跨次复用，模型要把它内化为约束（"照这样写"）；Layer 4 才是"产品"：本次运行的素材与上一阶段输出，模型把它当作输入来加工。两者对模型的要求不同，所以必须分开放。<a href="https://github.com/RinDig/Interpretable-Context-Methodology#how-it-works">ICM README · Layers 3 与 4 的区分</a>'
+  },
+  {
+    q: '一个阶段的合同（CONTEXT.md）不包含下列哪部分？',
+    options: ['它读取哪些输入文件', '它按什么流程去处理', '它写出什么样的产物', '它调用哪个底层模型'],
+    answer: 3,
+    explain: '合同 = 它读什么（Inputs，精确到文件与 section）、它做什么（Process）、它写什么（Outputs）、它怎么被检查（Check）。绑死具体模型恰恰违反 ICM 的可移植性：工作区是纯文本文件夹，换工具换模型都能无缝接盘，没有任何东西依赖单一厂商。<a href="https://github.com/RinDig/Interpretable-Context-Methodology#stage-contracts">ICM README · Stage Contracts</a>'
+  },
+  {
+    q: 'Walk Test（失忆测试）的验收方式是：',
+    options: ['失忆代理只凭文件冷启动', '整套单元测试跑一遍通过', '脚本统计全库的代码行数', '人类专家通读全部的文档'],
+    answer: 0,
+    explain: 'Walk Test 要求以一个毫无记忆的新 Agent 身份冷启动走查：入口文件加最多两次读取能定位任务、任一合同写明输入/工作/输出/检查、只看磁盘能报状态、指路文件不夹带内容、事实只有一个家、单合同+输入压在约 8000 token 内。哪条不过就改结构，而不是写更多解释。<a href="https://github.com/RinDig/icm-architect/blob/main/SKILL.md#the-walk-test">SKILL.md · The walk test</a>'
+  },
+  {
+    q: '下列哪类任务是 ICM 明确声称擅长的？',
+    options: ['高并发多用户在线服务', '实时多代理紧密协作环', '自动中途分支的决策流', '有人逐站把关的序列流程'],
+    answer: 3,
+    explain: 'ICM 适合"串行、每步可人审、可重复"的工作流（内容生产、研究分析、报告）。三类场景它明确认输：实时多 Agent 协作（需要消息传递）、高并发多用户（需要队列与状态隔离）、自动化中途分支（写脚本就开始变成框架本身）。<a href="https://github.com/RinDig/Interpretable-Context-Methodology#where-this-does-not-work">ICM README · Where This Does Not Work</a>'
+  }
+]);
+</script>
+</body>
+</html>

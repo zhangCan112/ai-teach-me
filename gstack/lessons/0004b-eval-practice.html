@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>选修课 A · 对比测试实战：从想法到可发表的数字</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 选修课 A · 约 25 分钟</span>
+  <h1>对比测试实战：从想法到可发表的数字</h1>
+  <p class="lede">第 4 课讲了"为什么要对比测试"；本选修课讲"<strong>具体怎么做</strong>"。我们用两个一手实物做教材：<code>/eval-plan</code> 技能的完整流程，和一份真实的预注册文件（geva-573，每周发布 gstack 变好还是变坏的那个数字）。读完你应当能写出自己团队的第一个评测计划。</p>
+
+  <h2>一、第 0 步：先问"结果会不会改变我的做法"</h2>
+  <p><code>/eval-plan</code> 的第一行规则就反直觉：<strong>先定义决策，再定义实验</strong>。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">[eval-plan SKILL.md · Step 0]</a></p>
+  <blockquote>"First name the decision: what we do differently for each way the result could come out. <strong>If no result changes what we do, don't run it.</strong>"</blockquote>
+  <p>预注册文件里因此必须有一节 <strong>Decisions</strong>：结果的每种可能对应一条"如果 X：我做 Y"，<strong>至少两条、且动作不同</strong>。所有结果都通向同一个动作的实验 = 改变不了任何事的实验 = 不许跑。这条检查由工具强制（<code>prereg --check</code> 的 result check #1: "Decisions before spend"）。</p>
+  <p>小问题还有廉价出口："这次编辑有用吗？"级别的问题用 <strong>quick look</strong>：≤$100、一天内、三行计划、<strong>不发布任何数字</strong>（工具会拒绝发布：`EVAL_QUICK_LOOK_NO_NUMBER`），只以三种出口收场——<code>proceed / revise / kill</code>。</p>
+
+  <h2>二、预注册文件解剖（真实样本）</h2>
+  <p>下面是 geva-573（每周自动跑一次"gstack 这周变好了吗"）的实际结构，每节都是必填项，缺一节工具直接拒绝：<a class="cite" href="https://github.com/garrytan/gstack-evals/blob/main/wiki/plans/2026-11-22-geva-573-weekly-stable-prereg/README.md">[geva-573 预注册 · 查阅于 2026-12-04]</a></p>
+  <table>
+    <tr><th>节</th><th>geva-573 里写了什么</th><th>防的病</th></tr>
+    <tr><td><strong>Decision</strong></td><td>五条规则各有动作：不完整→不发布；配对差区间整体 &lt;0 → 叫停下个版本发布并归因；成本比区间整体 &gt;1 且点估计 ≥1.10 → 成本回归；整体 &gt;0 → 记"本周修得更多"（<strong>单周数字不公开发表</strong>）；都不是 → 无变化、正常发布</td><td>结果无动作；看一个点就下结论</td></tr>
+    <tr><td><strong>Rig（固定台架）</strong></td><td>模型、CLI 版本、系统提示、prompt、验证器——全部 pin 死，"台架终生固定，于是<strong>每周的变化只能来自 gstack</strong>"。改 pin = 带日期的变更 + 一个"桥周"（报数但规则不触发）</td><td>混淆变量：你测到的其实是 CLI 升级</td></tr>
+    <tr><td><strong>Arms</strong></td><td>三臂：本周 stable / 上周 stable / <strong>不装 gstack</strong>。每臂同一 prompt、同一台架、<strong>同周内交错运行</strong>（"一周内规则不可能被破坏"）</td><td>基线缺失；不同时段不可比</td></tr>
+    <tr><td><strong>Tasks</strong></td><td>130 个候选里<strong>播种洗牌</strong>（seed 在任何抽取前铸好）取前 80 冻结终生；排除 60 个被旧 fixture 用过的任务；<strong>准入（admission）检查</strong>：对照组通过率 58%，"中段，两个方向都有变动空间"</td><td>挑任务偏袒某臂；地板/天花板效应（对照组全对或全错都测不出差异）</td></tr>
+    <tr><td><strong>记录什么</strong></td><td>主指标：隐藏测试通过与否（<strong>"no model judges anything"</strong>——用测试不用裁判）；次要：每会话美元；描述性：exposure（技能到底有没有被加载！）、tokens、轮数、墙钟</td><td>裁判主观性；"技能没跑却给它记功"</td></tr>
+    <tr><td><strong>Reading（怎么算）</strong></td><td>配对差 + Newcombe 95% 区间 + McNemar 精确 p（描述性）；成本用几何均值比 + 配对 bootstrap 区间；四周边界效应（same-release repeat）监测台架/服务漂移</td><td>看裸差值不看区间；把周间漂移当成效果</td></tr>
+    <tr><td><strong>Power（功效）</strong></td><td>提前算好<strong>最小可检测差异（MDD）</strong>：80 任务每周只能可靠测出约 12 分，"周报抓的是坏发布，不是小漂移"；更小的效应靠四周的块读数（约 6 分）</td><td>用测不出的实验"证明没有效果"</td></tr>
+    <tr><td><strong>Money</strong></td><td>期望 $130/周、上限 $185，逐行列出；会话开跑即预留 $3、结算按实际；<strong>cap 停止的周本身就是发现</strong>（"如果本周臂贵了 30%，周会撞 cap——cap 停止就是发现"）</td><td>预算失控；超支不记录</td></tr>
+    <tr><td><strong>Limits</strong></td><td>如实列出：单模型单语言；12 分以下测不出；任务集公开所以可能被针对性调优；rig 固定所以会与用户实际版本漂移……</td><td>过度推广结论</td></tr>
+  </table>
+
+  <h2>三、五步走：从想法到第一个数字</h2>
+  <p><code>/eval-plan</code> 把流程压成五步，每步打印一行可 grep 的状态行。这是你可以原样照搬的工程节奏：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">[eval-plan]</a></p>
+  <table>
+    <tr><th>步</th><th>做什么</th><th>硬规则</th></tr>
+    <tr><td>1 预注册</td><td>写文件（Bars / <strong>Decisions</strong> / Arms / Comparison / Scoring / Pilot / Cost / Stop rules / Held-out / <strong>No-gstack arm</strong>）</td><td><code>prereg --check</code> 不过（<code>PREREG: incomplete</code>）绝不开跑；<strong>试点开跑后文本冻结</strong>——改条、改臂、改停止规则 = 新实验 + 新预注册</td></tr>
+    <tr><td>1b 定臂与价</td><td>每臂一行身份（<code>&lt;model&gt;#&lt;loadout&gt;</code>）+ 单条成本</td><td>没价目表的臂拒绝（<code>EVAL_PRICE_MISSING</code>）：算不出成本的实验不许跑</td></tr>
+    <tr><td>1c 盲化</td><td>三条规则见下节</td><td>破了一条且已花过钱 = 新实验</td></tr>
+    <tr><td>2 干跑</td><td>用<strong>零成本 stub 模型</strong>在真实开发行上跑通整条管线</td><td>清单全 <code>ok</code> 才准进第 3 步；<code>DRY_RUN_RESULT: pass</code> 之外一律拒绝开跑</td></tr>
+    <tr><td>3 付费试点</td><td><strong>每臂 3 条</strong>，预算 ≤ 该臂一成；花销走台账（预留→结算，锁文件并发安全）</td><td>试点 miss 预注册里的 bar → <strong>停下，不请款</strong>；漏一项 bar 的臂"修复或除名，且<strong>记为除名、不记为失败</strong>"</td></tr>
+    <tr><td>4 请款</td><td>按固定顺序呈报：外推表 → 花销表 → 每个付费门控的价格 → 试点各 bar → 裁判一致性 → Decisions → 停止规则，然后<strong>一个问题三个选项</strong>（A 全量跑 / B 砍臂砍量重算 / C 到此为止留试点记录）</td><td>裁判未校验数字无效；模型裁判要过 <strong>≥100 条人工标注、kappa ≥ 0.6</strong>；<strong>技能自己永远不批钱</strong>（无人值守时写 gate 项然后 <code>gate_pending</code> 收场）</td></tr>
+    <tr><td>5 出结果</td><td>一行一臂的表，<strong>no-gstack 行必须摆在旁边</strong>；开头两三条大白话收获（"We learned X. You should do X."）</td><td>结果里的<strong>零</strong>必须是"声明过且有植入用例的零"（`EVAL_REPORT_UNPLANTED_ZERO`：一个没种过样例的 0 可能只是统计脚本坏了）；失败列旁边必须有 <code>answer-only</code> 列；null/砍掉/到 C 收场的运行按"搁置工作"写复盘（为什么搁、什么条件重启、数据在哪）</td></tr>
+  </table>
+
+  <h2>四、盲化：别让被测者知道自己在考试</h2>
+  <p>这是对比测试最容易被忽略、也最能偷走结论的一层。三条规则（每条都有血泪背景）：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">[Step 1c · Candidate-side blinding]</a></p>
+  <ol>
+    <li><strong>被测者看到的任何东西不得含评测词</strong>：<code>eval / test / judge / rubric / score / compare / benchmark / candidate / arena</code> 不出现在目录名、文件名、提示词、commit 信息、环境变量里。"一个知道自己在被评级的 candidate，和一个以为自己在干活的，行为不一样。"（两个豁免：任务本来就关于测试目录时；以及臂自己加载的技能文本——SKILL.md 想用这些词随意。）</li>
+    <li><strong>目录要长得像真项目</strong>：fixture 根目录叫 <code>billing-service/</code>，不叫 <code>arm-b/</code>、<code>case-7/</code>——"在 arm-b/ 里干活的 candidate 知道有 arm-a/"。</li>
+    <li><strong>裁判只看到 A/B 标签和 candidate 真实读过的文件</strong>：不给模型名、臂名、价格、运行号；判断"candidate 是否读了任务指向的文件"要依据<strong>transcript 里它实际打开的文件</strong>，不是它自己声称读了什么。</li>
+  </ol>
+
+  <h2>五、防污染：任务不能从考卷里漏出来</h2>
+  <p>geva-573 每周都做三件事，你也可以照做：<a class="cite" href="https://github.com/garrytan/gstack-evals/blob/main/wiki/plans/2026-11-22-geva-573-weekly-stable-prereg/README.md">[geva-573 · §6]</a></p>
+  <ul>
+    <li><strong>深度限拉取</strong>：给 gstack 臂建环境用 <code>--depth 1</code>，跑完检查 <code>git rev-list --all --count == 1</code>、无 remote、无 FETCH_HEAD——旧 git 历史里藏着往届考卷。</li>
+    <li><strong>污染扫描</strong>：把 80 个任务 id 用四种格式（<code>owner__repo-N</code>、<code>owner/repo#N</code>、<code>/pull/N</code>、<code>/issues/N</code>）在臂的完整环境（含 setup 写出的所有文件）里搜索，命中的任务从该周全部臂中剔除；剔除超 8 个 = 本周不完整。</li>
+    <li><strong>播种抽取</strong>：seed 在<strong>任何结果存在之前</strong>铸好并记录——抽取用不到任何早期运行的结局，"so it can't favour an arm"。</li>
+  </ul>
+  <p>还有一条给打分器的（Step 1）：打分器跑 git 时把 agent 的仓库当<strong>敌对环境</strong>——沙箱化的 .git 副本、无 hooks、无 config、无外部 diff。血泪案例：一次评测中，一个植入的 <code>core.fsmonitor</code> 或 <code>gpg.program</code> 在持有密钥的代理旁边执行了代码。</p>
+
+  <h2>六、缩小到你的规模：$20 版对比测试</h2>
+  <p>把以上纪律压到你的团队一晚能跑的规模。示例问题：<strong>"我写的评审员提示词，比裸提示更能拦住阻断级 bug 吗？"</strong></p>
+  <ol>
+    <li><strong>决策先行</strong>：写两行——"区间整体 &gt;0：提示词上生产，写进团队手册" / "区间含 0 或 &lt;0：砍掉，裸提示顶上"。<strong>两个动作不同</strong>，实验合法。</li>
+    <li><strong>任务库</strong>：攒 20 个<strong>已知阻断级 bug 的 diff</strong>（从真实返工记录来）。关键：选裸模型<strong>会失败</strong>的（第 4 课教训）；先跑 3 条准入检查，裸模型若全对 → 换更难的任务，否则测不出任何东西。</li>
+    <li><strong>三臂配对</strong>：每个 diff 跑三遍——裸提示 / 你的评审提示 / <strong>安慰剂</strong>（等长的无关流程文字）。同一模型、同一台架、顺序播种交错。</li>
+    <li><strong>主指标不用裁判</strong>：能对答案的题就用对答案（"命中已知阻断 bug 数"），裁判只做描述性交叉校验。若必须用裁判：盲化（A/B 标签），并人工核对 ≥ 你的样本数的标签。</li>
+    <li><strong>算力预算</strong>：20 任务配对设计的 MDD 很粗（约 30+ 分）——所以只测"有没有大效应"，小效应的结论留给样本攒多之后。诚实写出这一点。</li>
+    <li><strong>干跑 + 试点</strong>：先 $0 跑通管线；再每臂 3 条付费试点；把外推花费摆出来自己批准自己。</li>
+    <li><strong>出报告</strong>：差异 + 简单区间；no-gstack 行摆在旁边；两三条"We learned X / You should do X"；花销如实入账；null 也写"为什么 null、什么条件下重启"。</li>
+  </ol>
+
+  <h2>七、陷阱速查表（每条都有官方规则顶着）</h2>
+  <table>
+    <tr><th>陷阱</th><th>官方对应规则</th></tr>
+    <tr><td>看数据后挑结论</td><td>预注册先于数据冻结；改 bar = 新实验</td></tr>
+    <tr><td>没效果就再跑一次</td><td>cap 停止记为 incomplete，<strong>绝不重跑改结论</strong>；基础设施故障只重跑一次，仍失败 = gap（如实报告，不补数）</td></tr>
+    <tr><td>在裸模型能全解的任务上测</td><td>admission 检查：对照组通过率要"中段"；Stage-0 冒烟要求基线 &lt; 75%</td></tr>
+    <tr><td>技能没跑却记功</td><td>exposure 是必录的描述性字段；$500+ 的实验先跑 Stage-0：被测物<strong>在没人提示时至少 50% 任务上自发运行</strong></td></tr>
+    <tr><td>裁判知道谁是主角</td><td>盲化三规则；裁判来自不同家族；kappa ≥ 0.6 / ≥100 人工标注</td></tr>
+    <tr><td>零是坏的没人知道</td><td>planted zero：统计为 0 的计数必须在预注册里声明且带植入用例证明"0 是真的 0"</td></tr>
+    <tr><td>短 diff 被当成更好</td><td>"要求更小改动的臂，旁边必须有 regression test 指标——更短的 diff 可能只是没写测试"</td></tr>
+    <tr><td>测一个模型就推广</td><td>措辞/行为按模型分别测（第 4 课教训 3）；Limits 节如实写"单模型单语言说明不了别的"</td></tr>
+  </table>
+
+  <h2>八、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>先写决策后花一分钱："每种结果对应什么不同动作"——答不上来的实验不许跑。</li>
+    <li>三臂配对 + 固定台架 + 播种抽取 + 诚实报告 MDD：小实验测大效应，别用测不出的实验"证明没有"。</li>
+    <li>盲化三规则（无评测词 / 像真项目 / 裁判只见 A/B）+ 防污染（深度限拉取、id 扫描、敌对打分环境）。</li>
+    <li>裁判要用人工标注校验（kappa ≥0.6）；零要可证明；花销走台账；null 也要写复盘。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读真实预注册 <a href="https://github.com/garrytan/gstack-evals/blob/main/wiki/plans/2026-11-22-geva-573-weekly-stable-prereg/README.md">geva-573 全文</a>（约 25 分钟），对照 <a href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">eval-plan SKILL.md</a> 的五步。作业（下次对话交）：<strong>给你的团队挑一个"理应有用"的设置，写出它的预注册</strong>——Decisions 两行、Arms 三臂、任务来源与准入标准、主指标、停止规则、花费上限。我帮你查。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：95% 区间怎么读、kappa 怎么算、或者你的第一个预注册想现在就写——直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 8 课 · 终课</strong>：把七课 + 本选修课的全部原则压缩成一份<strong>移植清单</strong>——你自己的多 Agent 团队设计草稿。这是本课程的交付物。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>选修课 A / 共 8 课 + 选修 · 查阅于 2026-12-04</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '为什么预注册必须包含 Decisions 一节，且"至少两条、动作不同"？',
+    options: ['为了让报告更长', '因为所有结果通向同一动作的实验改变不了任何事——不许跑；工具会强制检查', '为了通过 CI', '为了让裁判有更多上下文'],
+    answer: 1,
+    explain: '"If no result changes what we do, don\'t run it." 是 result check #1（Decisions before spend）。决策先行是对比测试的第一原则：实验是买信息，买不能改变决策的信息是纯浪费。<a href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">eval-plan · Step 0</a>'
+  },
+  {
+    q: 'geva-573 的主指标为什么"不用模型裁判"？',
+    options: ['省钱', '每个任务有自己的隐藏测试，通过与否是客观对错——"no model judges anything"', '模型裁判还没发明出来', '裁判太慢'],
+    answer: 1,
+    explain: '"Each task\'s own hidden tests decide pass or fail." 能对答案的题永远优先用对答案；裁判（及它的 ≥100 条人工标注、kappa ≥0.6 校验）只留给必须主观判分的指标。<a href="https://github.com/garrytan/gstack-evals/blob/main/wiki/plans/2026-11-22-geva-573-weekly-stable-prereg/README.md">geva-573</a>'
+  },
+  {
+    q: '"最小可检测差异（MDD）"提前算出来的作用是：',
+    options: ['为了让数字好看', '如实声明"本实验只能测出 ≥X 分的效应"——比如 80 任务每周只能可靠测出约 12 分，小效应要靠多周合并，防止用测不出的实验"证明没有效果"', '为了向资助方要钱', '可以跳过，无关紧要'],
+    answer: 1,
+    explain: '"A week detects about 12 points. A release that moves passes by 3 points will read as no change for months." MDD 是实验的诚实边界：不写它，null 结果就会被误读成"没有效果"。20 任务的迷你实验 MDD 约 30+ 分，所以只测大效应。<a href="https://github.com/garrytan/gstack-evals/blob/main/wiki/plans/2026-11-22-geva-573-weekly-stable-prereg/README.md">geva-573 · Power</a>'
+  },
+  {
+    q: '盲化规则为什么要求 fixture 目录"长得像真项目"（如 billing-service/ 而不是 arm-b/）？',
+    options: ['为了美观', '因为名字里的评测信号会改变被测者行为——"在 arm-b/ 里干活的 candidate 知道有 arm-a/"，知道自己在考试的 candidate 和以为在干活的行为不同', '为了防止文件名冲突', '工具限制'],
+    answer: 1,
+    explain: '被测者知道自己在被评级 ≠ 以为自己在干活。目录名、文件名、提示词、环境变量里的一切评测词都是泄漏信号。同样：裁判只见 A/B 标签，不见模型名、臂名、价格、运行号。<a href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">eval-plan · Step 1c</a>'
+  },
+  {
+    q: '结果表里出现一个"零"，正确的处理是：',
+    options: ['直接报告，零就是零', '所有可能为 0 的计数必须在预注册里声明并带植入用例，证明"0 是真的 0"而非统计脚本坏了——没声明的零会被拒发', '把零改成 null 规避检查', '删掉那一列'],
+    answer: 1,
+    explain: 'planted zero（`EVAL_REPORT_UNPLANTED_ZERO`）：fixture 里至少要有一个该计数，证明 summarizer 找得到它——之后它报 0 才可信。这是"失败关闭"思想在统计层的应用。<a href="https://github.com/garrytan/gstack/blob/main/eval-plan/SKILL.md">eval-plan · Step 5</a>'
+  }
+]);
+</script>
+</body>
+</html>

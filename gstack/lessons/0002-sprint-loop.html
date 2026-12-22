@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课 · 七步冲刺循环：每一步读上一步写的文件</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">GSTACK 原理课程 · 第 2 课 · 约 18 分钟</span>
+  <h1>七步冲刺循环：每一步读上一步写的文件</h1>
+  <p class="lede">本课逐环节拆解 gstack 的主干：Think → Plan → Build → Review → Test → Ship → Reflect。你将看到"虚拟工程团队"如何靠<strong>产出物交接</strong>而不是消息轰炸来协作——这是你日后设计自己多 Agent 团队最值得抄的一课。</p>
+
+  <h2>一、总纲：冲刺是一张流水线，不是一团自由对话</h2>
+  <p>官方 README 的一句话：<strong>"gstack is a process, not a collection of tools."</strong>（gstack 是一个流程，不是一堆工具的集合。）技能按冲刺的自然顺序运行，<strong>每一步读上一步写的文件</strong>：<a class="cite" href="https://github.com/garrytan/gstack#the-rest-of-the-sprint">[README · The sprint]</a></p>
+  <table>
+    <tr><th>步骤</th><th>技能（角色）</th><th>输入（读什么）</th><th>产出物（写什么）</th></tr>
+    <tr><td>1 Think</td><td><code>/office-hours</code>（YC 合伙人）</td><td>你的一句话想法</td><td><strong>设计文档</strong>（存到 <code>~/.gstack/projects/</code>）</td></tr>
+    <tr><td>2 Plan</td><td><code>/autoplan</code>（评审流水线）</td><td>设计文档</td><td>经评审修订的<strong>计划</strong> + 只留给你拍板的"品味决策"</td></tr>
+    <tr><td>3 Build</td><td><code>/build-check</code>（构建循环）</td><td>计划 + 代码 diff</td><td>变绿的检查结果</td></tr>
+    <tr><td>4 Review</td><td><code>/review</code>（Staff 工程师）</td><td>diff（merge base 起）</td><td>分类的发现清单（blocker / should / nit）</td></tr>
+    <tr><td>5 Test</td><td><code>/qa</code>（QA 主管）</td><td>计划里的<strong>测试计划</strong> + 真实站点</td><td>复现→修复→回归测试→复验的证据</td></tr>
+    <tr><td>6 Ship</td><td><code>/gstack-ship</code>（发布工程师）</td><td>前五步的<strong>全部证据</strong></td><td>自带检查记录的 PR（receipt）</td></tr>
+    <tr><td>7 Reflect</td><td><code>/retro</code>（工程经理）</td><td>一周的 ship 记录</td><td>周报：交付、测试健康度、成长点</td></tr>
+  </table>
+  <blockquote>关键洞察：角色之间<strong>不靠闲聊靠文件</strong>。每个角色的上下文都是上一个角色的产出物，于是"评审员为什么会这么想"永远可以追溯到设计文档——这是多 Agent 系统里最廉价也最可靠的协调机制。</blockquote>
+
+  <h2>二、Think：<code>/office-hours</code>，先把"你以为的"和"你要的"分开</h2>
+  <p>官方真实案例：用户说"我想给我的日历做个每日简报应用"。技能追问具体的痛点后，回答：<em>"我要反驳你的框架，因为你已经超出了它。你说的其实是<strong>私人幕僚 AI</strong>，不是简报应用。"</em>然后提取出用户自己都没意识到的五项能力，给出 2–3 条实现路径（各带诚实的工作量估计），推荐最窄的楔子。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/skills.md#office-hours">[skills.md · /office-hours]</a></p>
+  <p>三个机制值得抄进你自己的团队：</p>
+  <ul>
+    <li><strong>Reframe（重述框架）</strong>：先质疑"你要什么"，再谈"怎么做"。</li>
+    <li><strong>Premise challenge（前提挑战）</strong>：列出可证伪的前提让你逐条确认，<strong>每一条你接受的前提都成为设计文档里的承重墙</strong>。</li>
+    <li><strong>两模式</strong>：创业模式问"谁具体需要它"（不舒服但是故意的）；建造者模式问"什么会让人说 whoa"（生成式，不审问）。</li>
+  </ul>
+
+  <h2>三、Plan：<code>/autoplan</code>，四种评审一台流水线</h2>
+  <p>一条命令依次跑 CEO → design → DX → eng 四种计划评审（<strong>eng 永远最后</strong>，让发布闸门审最终修订版），自动判断哪些评审适用，只把"品味决策"拿到你面前一次签完。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/skills.md#autoplan">[skills.md]</a></p>
+  <p>两个角色的分工对比最能说明问题——同一个"上传照片"请求：</p>
+  <table>
+    <tr><th>角色</th><th>问的问题</th><th>产物方向</th></tr>
+    <tr><td><code>/plan-ceo-review</code>（CEO）</td><td>"这个请求里藏着什么 10 星产品？"——上传照片也许不是功能，<strong>帮卖家生成一条能卖出去的 listing</strong> 才是；于是自动识别商品、抓规格、起草标题、推荐主图</td><td>四种模式：扩张 / 选择性扩张 / 守住范围 / 缩减，每个决定都单独呈现给你 opt-in</td></tr>
+    <tr><td><code>/plan-eng-review</code>（工程经理）</td><td>"这个愿景怎么落地？"——同步还是后台？上传成功但增强失败怎么办？重试怎么防重复？</td><td>架构图、状态图、数据流图、测试矩阵——<strong>画图逼出隐藏假设，让含糊的规划无处藏身</strong></td></tr>
+  </table>
+  <p>还有一个漂亮的交接细节：<strong>eng 评审写完测试计划后自动落盘，你之后跑 <code>/qa</code> 时它自动捡起这份测试计划</strong>——计划阶段的产出直接变成测试阶段的输入，零手工复制。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/skills.md#plan-eng-review">[skills.md · Plan-to-QA flow]</a></p>
+
+  <h2>四、Review 与 Test：门卫的"阻断地板"与收敛上限</h2>
+  <p>这是官方文档里最值得多 Agent 设计者精读的一段：<a href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">docs/review-policy.md</a>。两个规则决定了一个评审 Agent 是"门卫"还是"话痨"：</p>
+  <h3>规则 1：阻断地板（the blocking floor）</h3>
+  <blockquote>只有 CRITICAL 才能拦住合并：<strong>会让测试失败、会炸生产、会丢数据或泄密</strong>。其余一切——命名建议、风格意见、"我会换个写法"、对代码没碰的测试文件的空缺——都是 note：报告，但不修，也不再为它多跑一轮评审。</blockquote>
+  <p>评审提示词里永远带着这句话，且数据丢失、信任边界打穿、无上限花费三类<strong>任何环节都不得降级</strong>。</p>
+  <h3>规则 2：两轮上限（two-round cap）</h3>
+  <ul>
+    <li>第 1 轮全量评审整个 diff；修复后第 2 轮只评审<strong>自上轮以来的增量</strong>；第 2 轮之后收工，未了结的 note 列进 PR 正文。</li>
+    <li>计数按 PR 累计（跨所有 head 和运行），防止"推 5 次 = 评审 10 轮"的失控。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md#rounds-per-pull-request">[R51]</a></li>
+    <li><strong>上限不批准任何东西</strong>：未解决的 blocker 会被如实上报，绝不"到轮数就放行"。</li>
+  </ul>
+  <h3>规则 3：反表演条款——"NO FINDINGS 是一个结果"</h3>
+  <blockquote>评审员没找到任何问题时，回答就是 <code>NO FINDINGS</code> 这一行——这是完成、干净的结果，<strong>绝不是失败的评审，也绝不是编一条凑数发现的理由</strong>。<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">[review-policy]</a></blockquote>
+  <p>而评审员的产出<strong>为空或不可读</strong>才是相反的问题：覆盖不完整，阻塞直至重跑。这条对你在自己的团队里防"AI 汇报表演"极其有用。</p>
+
+  <h2>五、Ship：为什么发布工程师是"最后读所有人的人"</h2>
+  <p><code>/gstack-ship</code> 排在第 6 步不是偶然：它是唯一<strong>汇集前五步全部证据</strong>的角色——跑测试、确认评审记录解决、审文档是否过期，然后开一个 PR，正文里写明跑了哪些测试、评审结论是什么。第 3 课会专门拆这个 receipt。之后 <code>/land-and-deploy</code> 接力：合并、等 CI、看部署、验生产健康。</p>
+
+  <h2>六、Reflect：让流程自己进化</h2>
+  <p><code>/retro</code> 每周复盘：交付了什么、连胜纪录、测试健康趋势。另外 <code>/learn taste</code> 能把你在设计评审里做过的修改提炼成 DESIGN.md 规则——<strong>纠正你做过的行为，沉淀成以后所有会话都遵守的规则</strong>。gstack 自身的进化也是同一逻辑的放大：公开评测 → 输的技能删掉（第 4 课）。</p>
+
+  <h2>七、对照 Karpathy 的四种失败模式</h2>
+  <p>官方在 Why gstack 里给了这张映射表——它证明流程设计是有靶子的，不是仪式：<a class="cite" href="https://github.com/garrytan/gstack/blob/main/docs/why-gstack.md">[why-gstack.md]</a></p>
+  <table>
+    <tr><th>Karpathy 失败模式</th><th>对应的流程步骤</th></tr>
+    <tr><td>错误假设（wrong assumptions）</td><td><code>/office-hours</code>：写代码前把假设摊开</td></tr>
+    <tr><td>架构决策上瞎猜</td><td>Confusion Protocol（工程评审的画图机制）</td></tr>
+    <tr><td>过度复杂 + 顺手乱改（orthogonal edits）</td><td><code>/review</code>：标记不必要的复杂度和无关修改</td></tr>
+    <tr><td>命令式而非声明式</td><td><code>/gstack-ship</code>：把任务转成可验证目标，测试先行</td></tr>
+  </table>
+
+  <h2>课堂问答：流水线是不是单行道？想错了怎么办？</h2>
+  <div class="callout">
+    <p><strong>问：</strong>我们没办法在开工前想明白一切。如果开始的想法有问题，按这个流程是不是就回不去了？</p>
+    <p><strong>答：</strong>不是单行道。流水线管的是<strong>每步的上下文从哪来</strong>，不是<strong>禁止回头</strong>。gstack 内建三类"回头"机制：</p>
+    <ul>
+      <li><strong>流程内有界回退</strong>：计划可修订可重开（revise / reopened phases，"计划最初的样子永远不是默认选项"）；评审回路本身第 1 轮全量 → 修 → 第 2 轮增量。</li>
+      <li><strong>预定义的"停下上报"出口</strong>：四类情况必须回头——新 scope、与别的 lane 冲突、缺权限、需要人拍板；阻断级发现会让 PR 停下交给人决定（带 note 发布 / 停车 / 重来）；<code>/modernize</code> 把"推倒重来"做成一等公民操作（MODERNIZE / REWORK / CLOSE）；main 红了先回滚再慢慢想。</li>
+      <li><strong>跨冲刺修正</strong>：<code>/retro</code> 每周复盘；放弃的实验先写复盘文档再关闭（"Write it up before you shelve it"）；gstack 对自己也是"公开评测、删掉输家"。</li>
+    </ul>
+    <p>但 gstack 确实有意的<strong>向前偏置</strong>：lane 要先推进（个别 item 坏了先搁置下报告里说明）、禁止 rebase 只许 merge（保住已评审的 receipt）。哲学不是"一次想对"，而是<strong>"每一次回头都便宜、有界、有记录"</strong>——不加界的回退是另一种失控（无限返工与无限评审是同一种病）。</p>
+    <p><strong>自建多 Agent 团队时的三个设计问题</strong>：① 回退触发条件是否显式？② 回退是否被记录（回到第几版、为什么改、谁拍板）？③ 回退是否有界（同分支最多几次、每次代价上限）？</p>
+  </div>
+
+  <h2>八、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>冲刺是流水线：Think → Plan → Build → Review → Test → Ship → Reflect；角色之间靠产出物交接（设计文档→计划→测试计划→评审清单→receipt），不靠闲聊。</li>
+    <li>评审是门卫不是话痨：只有"炸测试/炸生产/丢数据/泄密"能阻断；两轮上限、上限不批准任何东西；NO FINDINGS 是光荣的干净结果。</li>
+    <li>流程设计有靶子：每一步瞄准一种已知失败模式，而不是仪式化地"多评审一遍"。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <p>不往回翻，凭记忆作答。答错完全正常——<strong>费劲的回忆才在建立长期记忆</strong>。</p>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>精读 <a href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">docs/review-policy.md 的开头三节</a>（The blocking floor / NO FINDINGS / 收敛规则，约 15 分钟；后面的深度分级表可跳过）。边读边问自己：<strong>这三条规则解决的是不是"评审 Agent 失控"这一类问题？我的团队里对应什么？</strong></p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>我就是你的老师：想看 <code>/office-hours</code> 的完整提示词设计、或者聊聊"两轮上限"该不该原样搬进你的团队，直接说。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 3 课 · 证据文化</strong>：PR receipt、READY 契约与 <code>Unverified:</code> 行——"一个绿色 CI 页面不等于可合并"到底如何被工程化地执行。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">GStack 原理课程</a></span>
+    <span>第 2 课 / 共 8 课 · 查阅于 2026-12-02</span>
+  </footer>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    q: '"gstack is a process, not a collection of tools" 最重要的结构含义是：',
+    options: ['技能必须按固定顺序逐个购买', '角色之间靠产出物交接：每一步读上一步写的文件', '所有技能必须同时并行运行', '流程只能由人工逐步触发'],
+    answer: 1,
+    explain: '冲刺七步构成流水线：设计文档 → 评审后的计划 → 测试计划 → 评审发现 → receipt，每一步的输入都是上一步的产出物。这使得"为什么这么评审"永远可追溯。<a href="https://github.com/garrytan/gstack#the-rest-of-the-sprint">README · The sprint</a>'
+  },
+  {
+    q: '计划评审中，<code>/plan-eng-review</code> 强制画架构图/状态图/测试矩阵，目的是：',
+    options: ['让 PR 页面更好看', '生成文档给客户看', '逼出隐藏假设，让含糊的规划无处藏身', '替代单元测试'],
+    answer: 2,
+    explain: '官方原话："Diagrams force hidden assumptions into the open. They make hand-wavy planning much harder." 另一个细节：eng 评审写下的测试计划会被之后的 /qa 自动捡起。<a href="https://github.com/garrytan/gstack/blob/main/docs/skills.md#plan-eng-review">skills.md</a>'
+  },
+  {
+    q: '按"阻断地板"，以下哪种发现可以拦住合并？',
+    options: ['一个没人调用的辅助函数', '一个会丢数据的缺陷', '一条命名建议', '一个"我会换个写法"的意见'],
+    answer: 1,
+    explain: 'CRITICAL 地板 = 会让测试失败、炸生产、丢数据或泄密。死代码（unwired）属于 note；风格与命名建议也是 note。且数据丢失、信任边界打穿、无上限花费三类任何环节不得降级。<a href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">review-policy.md</a>'
+  },
+  {
+    q: '评审"两轮上限"规则中，最容易被忽略但最重要的一句是：',
+    options: ['两轮之后发现的问题自动修复', '上限批准一切，两轮后直接合并', '上限不批准任何东西：未解决的 blocker 如实上报，绝不放行', '每轮评审必须换一个模型'],
+    answer: 2,
+    explain: '"The cap approves nothing"——轮数上限只是防止评审失控循环的手段，不是放行条件。open blocker 会被上报给 lane 的 Captain 决定。<a href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">review-policy.md · R51</a>'
+  },
+  {
+    q: '评审员回答 "NO FINDINGS" 意味着：',
+    options: ['评审失败，必须重跑', '需要编一条低severity发现来证明干过活', '评审未运行，输出为空', '一次完成且干净的评审——绝不是编发现凑数的理由'],
+    answer: 3,
+    explain: '官方反表演条款：NO FINDINGS 是 completed, clean result；而"输出为空或不可读"才是覆盖不完整、会阻塞。这条用来防多 Agent 系统里的"汇报表演"极其好用。<a href="https://github.com/garrytan/gstack/blob/main/docs/review-policy.md">review-policy.md</a>'
+  }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>参考手册 0002 · 盘点命令手册</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>参考手册 · <a href="0001-migration-analysis-map.html">方法地图</a> · <a href="../lessons/0002-inventory-map-hotspots.html">第 2 课</a></span>
+  <span>在真实仓库根目录运行</span>
+</header>
+
+<h1>盘点命令手册</h1>
+<p class="subtitle">现状地图六维盘点的可执行版本。PowerShell（Windows）与 bash（macOS/Linux）双版本。</p>
+
+<div class="box">
+  <div class="box-title">使用纪律</div>
+  <p style="margin:0">① 时间窗口默认 12 个月（<code>--since=12.months</code>），按团队节奏调整；② 排除 vendor/第三方/Pods 目录；③ squash 合并的仓库粒度变粗——结论仍然可用，但"提交数"读作"变更批次"；④ 每条命令的输出都直接贴进你的现状地图文档，不要"看过就关"。</p>
+</div>
+
+<h2><span class="secno">1</span>规模：第一张底片</h2>
+
+<pre><code># 任选其一（scc 更快，cloc 更普及）
+scc --by-file --format wide
+cloc --by-file --include-lang=Swift --not-match-d="Pods|Carthage|vendor"</code></pre>
+
+<p>关注：Swift/ObjC 比例（影响接缝类型）、最大文件 Top 20（复杂度代理指标）、目标数量（单 target = 巨石信号）。</p>
+
+<h2><span class="secno">2</span>变更热区：提交频次 Top 25</h2>
+
+<pre><code># PowerShell
+git log --since=12.months --name-only --format="%h" |
+  Where-Object { $_ -like "*.swift" } |
+  Group-Object | Sort-Object Count -Descending |
+  Select-Object -First 25 Count, Name</code></pre>
+
+<pre><code># bash
+git log --since="12 months" --name-only --pretty=format: -- '*.swift' |
+  grep -v '^$' | sort | uniq -c | sort -rn | head -25</code></pre>
+
+<h2><span class="secno">3</span>Churn（增删行数聚合）：热区的精确版</h2>
+
+<pre><code># PowerShell
+git log --since=12.months --numstat --format="" |
+  Where-Object { $_ -match '^(\d+)\t(\d+)\t(.+\.swift)$' } |
+  ForEach-Object { $_ -match '^(\d+)\t(\d+)\t(.+)$' | Out-Null;
+    [PSCustomObject]@{ adds=[int]$Matches[1]; dels=[int]$Matches[2]; file=$Matches[3] } } |
+  Group-Object file |
+  ForEach-Object { [PSCustomObject]@{
+      File  = $_.Name
+      Churn = ($_.Group | Measure-Object adds -Sum).Sum + ($_.Group | Measure-Object dels -Sum).Sum
+      Revs  = $_.Count } } |
+  Sort-Object Churn -Descending | Select-Object -First 25</code></pre>
+
+<pre><code># bash
+git log --since="12 months" --numstat --format= -- '*.swift' |
+  awk -F'\t' 'NF==3 { add[$3]+=$1; del[$3]+=$2 }
+    END { for (f in add) printf "%8d  %s\n", add[f]+del[f], f }' |
+  sort -rn | head -25</code></pre>
+
+<p>把 Top 25 的 churn 与行数并排，画出 <strong>churn × 复杂度四象限</strong>（第 2 课 §3）。Excel/Numbers 都行——顾问交付物允许电子表格。</p>
+
+<h2><span class="secno">4</span>时间耦合：与某文件结伴变更的文件</h2>
+
+<pre><code># PowerShell —— 把 $f 换成你关心的热点文件
+$f = "Features/Payment/PaymentVC.swift"
+git log --format="%h" -- $f |
+  ForEach-Object { git show --name-only --format="" $_ } |
+  Group-Object | Sort-Object Count -Descending |
+  Select-Object -First 15 Count, Name</code></pre>
+
+<pre><code># bash
+f="Features/Payment/PaymentVC.swift"
+git log --format="%h" -- "$f" |
+  while read c; do git show --name-only --format="" "$c"; done |
+  sort | uniq -c | sort -rn | head -15</code></pre>
+
+<p>结伴频率高但 import 关系弱的文件对 = 隐性耦合，切片边界的头号候选。全库级别的耦合分析用 <a href="https://github.com/adamtornhill/code-maat">Code Maat</a>（开源）或 <a href="https://codescene.com/">CodeScene</a>（商业，有试用）。</p>
+
+<h2><span class="secno">5</span>人的地图：知识集中度（bus factor）</h2>
+
+<pre><code># PowerShell —— 按目录统计贡献者分布
+git log --since=24.months --format="%an" -- "Features/Payment" |
+  Group-Object | Sort-Object Count -Descending |
+  Select-Object -First 5 Count, Name</code></pre>
+
+<pre><code># bash
+git log --since="24 months" --format="%an" -- "Features/Payment" |
+  sort | uniq -c | sort -rn | head -5</code></pre>
+
+<p>单人占比 &gt; 80% 的模块 → 风险登记册条目。对照 CODEOWNERS 与团队结构，显影 Conway 边界（第 7 课输入）。</p>
+
+<h2><span class="secno">6</span>复杂度代理：文件行数 Top 20</h2>
+
+<pre><code># PowerShell
+Get-ChildItem -Recurse -Filter *.swift |
+  Where-Object { $_.FullName -notmatch 'Pods|Carthage|vendor|Tests' } |
+  ForEach-Object { [PSCustomObject]@{
+      Lines = (Get-Content $_.FullName | Measure-Object -Line).Lines
+      File  = $_.FullName.Replace((Get-Location).Path + '\', '') } } |
+  Sort-Object Lines -Descending | Select-Object -First 20</code></pre>
+
+<pre><code># bash
+find . -name "*.swift" -not -path "*/Pods/*" -not -path "*/Tests/*" |
+  xargs wc -l | sort -rn | head -21</code></pre>
+
+<h2><span class="secno">7</span>依赖与死代码</h2>
+
+<pre><code># 外部依赖清单：谁被 import 得最多（PS 版）
+Get-ChildItem -Recurse -Filter *.swift | ForEach-Object {
+    Select-String -Path $_.FullName -Pattern '^\s*import\s+(\w+)'
+  } | ForEach-Object { $_.Matches[0].Groups[1].Value } |
+  Group-Object | Sort-Object Count -Descending |
+  Format-Table Count, Name -AutoSize</code></pre>
+
+<pre><code># 死代码盘点（2026-10 起原仓库归档，社区分支持续维护）
+brew install tiny-earth-moon/tap/periphery
+periphery scan --setup && periphery scan</code></pre>
+
+<pre><code># 模块依赖图（Tuist 项目；输出 dot/json/png/svg）
+tuist graph --skip-test-targets --format png
+tuist graph --algorithm circo --format png   # 环形布局专查循环依赖
+tuist graph --format json --no-open          # 喂给自己的分析脚本</code></pre>
+
+<h2><span class="secno">8</span>测试覆盖：按切片分布</h2>
+
+<pre><code>xcodebuild test -scheme App -enableCodeCoverage YES
+xcrun xccov view --report $(ls -t *.xcresult | head -1)</code></pre>
+
+<p>读法：只看<strong>按 target / 文件拆分</strong>的分布，不看总分。迁移切片对应的区域 = 特征测试投放清单（第 5 课）。</p>
+
+<hr>
+
+<h2>输出去向</h2>
+
+<table>
+  <tr><th>命令组</th><th>贴进现状地图的哪一节</th></tr>
+  <tr><td>1 规模</td><td>概览页 + 定性判断依据</td></tr>
+  <tr><td>2+3+6 热区</td><td>churn × 复杂度四象限图 + Top 25 表</td></tr>
+  <tr><td>4 时间耦合</td><td>隐性耦合对清单（→ 第 3 课接缝候选）</td></tr>
+  <tr><td>5 人的地图</td><td>知识集中度表（→ 风险登记册）</td></tr>
+  <tr><td>7 依赖</td><td>依赖图 + 环清单（→ 第 3 课模块边界）</td></tr>
+  <tr><td>8 覆盖</td><td>切片粒度覆盖分布（→ 第 5 课特征测试清单）</td></tr>
+</table>
+
+<footer>
+  方法论出处：Tornhill <a href="https://www.adamtornhill.com/articles/crimescene/codeascrimescene.htm">Code as a Crime Scene</a>（2013）与 <a href="https://pragprog.com/titles/atcrime2/your-code-as-a-crime-scene-second-edition/">2nd ed.</a>（2024）· <a href="https://github.com/adamtornhill/code-maat">Code Maat</a> · <a href="https://forums.swift.org/t/periphery-unused-code-detector-community-maintained-fork-now-available/90283">Periphery 社区分支公告</a> · <a href="https://tuist.dev/en/docs/cli/graph">tuist graph</a><br>
+  配套课程：<a href="../lessons/0002-inventory-map-hotspots.html">第 2 课 · 现状地图</a> · 全流程见 <a href="0001-migration-analysis-map.html">方法地图</a>
+</footer>
+
+</main>
+</body>
+</html>

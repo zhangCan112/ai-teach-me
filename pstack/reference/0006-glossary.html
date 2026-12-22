@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PStack 术语速查（Glossary）</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 参考文档 · 0006 · 打印友好</span>
+  <h1>PStack 术语速查</h1>
+  <p class="lede">课程统一口径（与 <code>../GLOSSARY.md</code> 同步）。全部基于 pstack v0.15.51（2026-12-18）。</p>
+
+  <h2>身份与总体</h2>
+  <table>
+    <tr><th>术语</th><th>一句话定义</th></tr>
+    <tr><td><strong>pstack</strong></td><td>土豆姐 Lauren Tan（@poteto）开源的 agent 技能包：纯 Markdown 的 Agent Skills + 22 个 playbook + 2 个子代理，MIT，上游 <code>cursor/plugins/pstack</code>。口号 "if you want to go fast, go deep first"。与 Linux 的 <code>pstack</code> 命令无关。</td></tr>
+    <tr><td><strong>poteto-mode（<code>/poteto-mode</code>）</strong></td><td>唯一总入口（router skill）：匹配 playbook、把步骤原文抄进 todo、按步骤调技能；内联原则索引与不可协商项。</td></tr>
+    <tr><td><strong>Playbook（剧本）</strong></td><td><code>playbooks/&lt;title&gt;.md</code>：标题 → 所有权宣言 → 闸门步骤 → <code>**Reply:**</code> 证据契约。共 22 个，不是 slash 命令。用户语音里的 "Piecebag" 即指它。</td></tr>
+    <tr><td><strong>Workflow skill（功能技能）</strong></td><td>36 个非原则技能中除 <code>poteto-mode</code> 外的工具（how、why、architect、arena、interrogate、tdd、correct…），由步骤调用或手动点名。</td></tr>
+    <tr><td><strong>Principle（原则）</strong></td><td>24 条 <code>principle-*</code> 单规则技能，10–20 行；<code>poteto-mode</code> 内联索引；回复必须点名"哪条原则改变了哪个决定"；用户用名字一句话纠偏。</td></tr>
+    <tr><td><strong>disable-model-invocation</strong></td><td>frontmatter 字段；60 个技能中 59 个为 true——模型不得自行调用，只能人打 <code>/name</code> 或别的技能显式读文件；唯一例外 <code>setup-pstack</code>。</td></tr>
+    <tr><td><strong>Subagent（子代理）</strong></td><td>主对话派出的独立上下文工人。两个专用子代理：<code>poteto-agent</code>（先读完 poteto-mode 全文才动手的委派工人）、<code>comment-sicko</code>（只读厌注释评论家）。</td></tr>
+    <tr><td><strong>worker.md</strong></td><td>11 行工人守则；任何被派出 agent 的 kickoff 第一行必须让它先读。要点：为 operator 干活、kickoff 门槛就是全部门槛、可撤销的自己决定、不调问人工具、只对 4 类不可逆动作停、PR 一律 ready、PR body 六标题 ≤40 行。</td></tr>
+    <tr><td><strong>Non-negotiables</strong></td><td><code>poteto-mode</code> 的硬触发：首条消息先复述；子代理必读 worker.md；先原型不问人；写代码先命名数据形状；跨边界→architect，扇出→swarm，比稿→arena，争议设计→interrogate；散文→unslop；文档/PR/commit→technical-writing；提交前 deslop、评审前 no-comments；长任务→show-me-your-work；实测数字→benchmark-checklist；回复点名原则。</td></tr>
+    <tr><td><strong>Ownership line（所有权宣言）</strong></td><td>每个 playbook 第一句加粗的 "You own …"：lead agent 亲自负责、不可下放的那件事。</td></tr>
+    <tr><td><strong>Reply contract（<code>**Reply:**</code>）</strong></td><td>playbook 末尾规定的最终回复证据清单；没有证据不算完成。</td></tr>
+    <tr><td><strong>figure-it-out（<code>/figure-it-out</code>）</strong></td><td>没有 playbook 匹配（大型/跨切面/无人值守）时现场设计一次性流程：可证伪谓词、量化范围、严格度、原子单元、验证 harness、科学循环、审计线索。</td></tr>
+  </table>
+
+  <h2>验证与交付</h2>
+  <table>
+    <tr><th>术语</th><th>一句话定义</th></tr>
+    <tr><td><strong>Verification skill（<code>verify-&lt;app&gt;</code>）</strong></td><td><code>/create-verification-skill</code> 生成的项目技能：像用户一样启动、驱动、观察真实应用并留证据（Launch/Doctor/Drive/Evidence/Cleanup/Helpers + Feature Map）。官方称全套收益第一。</td></tr>
+    <tr><td><strong>Feature Map</strong></td><td><code>verify-&lt;app&gt;/features/</code>：README 索引 + 每功能一文件，四个 H2：Sub-features / How to get to it (user POV) / Driving it with <code>&lt;harness&gt;</code> / Gotchas。作者称为"物化记忆"。</td></tr>
+    <tr><td><strong>Formal verification skill</strong></td><td><code>/create-formal-verification-skill</code> 生成：针对测试难覆盖的性质（竞态/重试/状态机/解析器/unsafe），问题选工具（TLA+ 模型检查 / 代码级验证器 / 证明）；必须先看它在坏变体上失败；记录覆盖代码与同步 commit。</td></tr>
+    <tr><td><strong>statechart（<code>/statechart</code>）</strong></td><td>把 TLA+ 模型或 Lean 4 证明画成 Mermaid 状态图/引理图/证明树，用操作者能懂的话标注，给出最短违规路径；视图不能隐藏未证明缺口。</td></tr>
+    <tr><td><strong>Prove It Works</strong></td><td>验证原则：对真实产物验证（跑功能、读真实值、看 diff），代理指标不算；检查失败先怀疑观测方法。</td></tr>
+    <tr><td><strong>benchmark-checklist</strong></td><td>实测数字七问：为何不是两倍（限制因素）、调优了吗、突破极限了吗、出错了吗、可复现吗、端到端有意义吗、计时区真干活了吗。结论：faster / slower / no measurable difference / inconclusive。</td></tr>
+    <tr><td><strong>show-me-your-work</strong></td><td>只追加决策日志 <code>decisions.tsv</code>（ts/phase/decision/why/evidence/result）；每轮循环一行；交付前对转录本自审 + 另一厂商模型复核（回复末尾 Attention 段）。</td></tr>
+  </table>
+
+  <h2>评审与多代理</h2>
+  <table>
+    <tr><th>术语</th><th>一句话定义</th></tr>
+    <tr><td><strong>arena（<code>/arena</code>）</strong></td><td>同一 brief 并行交给 N 个候选（默认跨厂商模型），各自独立 worktree；跨厂商裁判按 rubric 打分；协调者通读所有候选，选底座，手工嫁接败者亮点，再验证。分歧大 = 规格不足，重来不平均。</td></tr>
+    <tr><td><strong>swarm（<code>/swarm</code>）</strong></td><td>N 个 worker 并行做切片或赛马，事先声明选择规则（first pass / rank all / best-of），每人回执 PASS / ISSUES / BLOCKED + 证据；缺口不算通过；汇总一份报告。</td></tr>
+    <tr><td><strong>interrogate（<code>/interrogate</code>）</strong></td><td>多模型对抗评审：只保留能重跑复现且违反意图的发现，其余列 Dropped；不改代码；"no findings is a valid result"。</td></tr>
+    <tr><td><strong>blast-radius（<code>/blast-radius</code>）</strong></td><td>找 diff 外的破坏面：找出一两条承重安全事实并用跑代码证明；五级把握阶梯（说到→指到→推演→跑→真实应用复现）。</td></tr>
+    <tr><td><strong>作者与裁判分离</strong></td><td>shipping 只认没写代码的 verifier 的 PASS；autopilot-full 的 owner 不能凭自己判决合并；eval 候选盲测、裁判另一厂商；interrogate 只认重跑。</td></tr>
+    <tr><td><strong>Guard the Context Window</strong></td><td>大块阅读交子代理，主线程只留摘要。</td></tr>
+    <tr><td><strong>Never Block on the Human</strong></td><td>可逆的事先做后报；只对不可逆动作停下来确认。</td></tr>
+    <tr><td><strong>Separate Before Serializing Shared State</strong></td><td>并发写同一对象前先拆（各自 worktree/文件/key）；只有真不变量才结构化串行（锁/单写者/CAS）。"Instructions are not concurrency control."</td></tr>
+    <tr><td><strong>Trust ladder（信任阶梯）</strong></td><td>先把一个 agent 用深、能自证、可信任，再谈并行规模；"parallelizing agents you don't trust yet is a huge waste of tokens"。</td></tr>
+  </table>
+
+  <h2>写作与自省</h2>
+  <table>
+    <tr><th>术语</th><th>一句话定义</th></tr>
+    <tr><td><strong>slop / unslop / deslop</strong></td><td>slop = AI 味低质产出；<code>/unslop</code> 用 30 条编号规则去文字 AI 腔；<code>/deslop</code>（在 <code>cursor-team-kit</code>，不在 pstack）清代码里的赘述注释、死兼容、越界改动。</td></tr>
+    <tr><td><strong>Comment Sicko（<code>/no-comments</code>）</strong></td><td>只读厌注释子代理：只放过许可证头、公共 API 文档注释、外部依赖/平台强制行为、issue/RFC 链接；其余删或标 <code>MUST KILL</code>（重构根治）；绝不改代码。</td></tr>
+    <tr><td><strong>no-prose（<code>/no-prose</code>）</strong></td><td>审计面向 agent 的散文：可编码的转成类型/lint/测试后删原文；剩余做三组盲测消融（全量 / 仅领域 / 极简），按预登记规则删除失败者。</td></tr>
+    <tr><td><strong>correct（<code>/correct</code>）</strong></td><td>从历史挖出出现 ≥2 次的错误类别，按架构 → 类型/lint/CI → 测试 → 文档（最后）在最高层根治；新检查必须能挂在真实历史错误上；维护"规则 ↔ 执行者"表。</td></tr>
+    <tr><td><strong>reflect（<code>/reflect</code>）</strong></td><td>把一次会话里"六个月后仍成立、会改变未来决定、能路由到用过的技能"的教训变成技能修改提案（Accepted/Rejected/Backlog，先批准）。</td></tr>
+    <tr><td><strong>automate-me（<code>/automate-me</code>）</strong></td><td>从最近 2–4 周转录本挖你的工作习惯（跨 2+ 切片才算高置信），生成你自己的 <code>&lt;name&gt;-mode</code> 技能，过 unslop、开 PR。</td></tr>
+    <tr><td><strong>evals（Eval playbook）</strong></td><td>技能/提示词改动的盲测实验：预登记、净化目录名、有机提示词、并行候选、先确定性评分再另一厂商盲裁判、查转录本实际读的文件、亲自读完所有输出。</td></tr>
+    <tr><td><strong>sharpen / reframe / in-your-own-words</strong></td><td>动手前三件套：把提示词改深不加大（专家会多做什么/最原始材料/方法工具/外部验证）；教领域术语并重写描述；用自己的话复述目标与问题。</td></tr>
+    <tr><td><strong>过夜契约（overnight contract）</strong></td><td>目标 + 可判定 done + 隔离 worktree + 决策日志 + 预先授权（别问我直接提交）+ 退出条件 + <code>/loop</code> 谓词。"时长不是完成条件。"</td></tr>
+    <tr><td><strong>loops / <code>/loop</code></strong></td><td><code>/loop</code> 是宿主内置命令；<code>autonomous-run</code> playbook 给它装上退出谓词、每轮最小改动、验证-提交/回滚、每轮日志的纪律。</td></tr>
+    <tr><td><strong>pstack 的"消失"宣言</strong></td><td>作者说 pstack 是正在消失的插件：模型越强、说明越短；最耐久的是短原则与通用流程。</td></tr>
+  </table>
+
+  <footer class="lesson-nav">
+    <span><a href="0005-lauren-prompts-decoded.html">← 上一篇：公开提示词解码</a></span>
+    <span><a href="0001-pstack-handbook.html">回到学习文档总纲 →</a></span>
+  </footer>
+</main>
+</body>
+</html>

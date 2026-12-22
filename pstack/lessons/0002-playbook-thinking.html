@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课 · Playbook 思路：把流程从提示词里拿走</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+  <span class="kicker">PSTACK 学习课程 · 第 2 课 · 约 20 分钟 · 核心课</span>
+  <h1>Playbook 思路：把流程从提示词里拿走</h1>
+  <p class="lede">这是你的第一个学习需求（"Piecebag 思路"）的主课。pstack 之所以不是"又一堆提示词"，核心就在 <strong>Playbook</strong>：一份按任务种类命名的流程文件，替你决定"这类活该按什么顺序做、做到什么算完"。学完你应能拆解任意一个 playbook，并说出支撑整套系统的十条设计动作。</p>
+
+  <h2>一、先看一份真实的 playbook</h2>
+  <p>打开 <code>skills/poteto-mode/playbooks/bug-fix.md</code>（全文不到 30 行）：<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/bug-fix.md">[bug-fix.md · v0.15.51]</a></p>
+  <div class="prompt">### Bug fix
+
+<span class="hl">**You own this task. Plan, review, verify.**</span> Delegate investigation and the fix to subagents, stay in the lead. ...
+
+Be scientific. Every shipped line traces to runtime evidence. Belt-and-suspenders that "might help"
+is a hypothesis, not a fix. It does not ship. ...
+
+1. Reproduce it yourself on the matching surface via the control skill ...
+2. Binary-search the cause. Form the candidate hypotheses, then rule them out until one survives. ...
+   Confirm the surviving <em>mechanism</em> with runtime evidence before step 3's architect or an interrogate fan-out.
+3. Plan the fix. If it crosses a function boundary, <span class="hl">architect</span> first. Delegate implementation to a subagent ...
+4. Verify on the same surface. The original repro now passes. "Inconclusive" or wrong-surface is not a pass. ...
+5. Stage the commits so the failing repro lands before the fix in git history. ... (<span class="hl">sequence-verifiable-units</span>)
+6. Run <span class="hl">Opening a PR</span>.
+
+<span class="hl">**Reply:** what was broken, root cause, fix, how you verified. Paste failing-then-passing repro output verbatim.</span></div>
+
+  <p>短短一页，四件套齐全：</p>
+  <table>
+    <tr><th>部件</th><th>在这份 playbook 里</th><th>作用</th></tr>
+    <tr><td><strong>所有权宣言</strong></td><td>"You own this task. Plan, review, verify."</td><td>说清主对话亲自负责什么、不可下放什么（实现可以交给子代理，计划/审阅/验证不能）</td></tr>
+    <tr><td><strong>闸门步骤</strong></td><td>复现 → 二分定位（运行时证据）→ 跨边界先 architect → 同界面验证 → 失败复现提交在前 → PR</td><td>每一步的产出是下一步的入场券；没过闸门不能往下走</td></tr>
+    <tr><td><strong>行内原则 / 技能点名</strong></td><td><code>architect</code>、<code>why</code>、<code>tdd</code>、<code>sequence-verifiable-units</code>、<code>interrogate</code></td><td>需要判断时直接给出可读的原则与工具名，不靠临场发挥</td></tr>
+    <tr><td><strong><code>**Reply:**</code> 证据契约</strong></td><td>逐字粘贴失败→通过的复现输出</td><td>定义"完成"：契约里列的东西都在，才算做完</td></tr>
+  </table>
+
+  <h2>二、为什么把流程从提示词里拿走？</h2>
+  <p>你可能想：我在提示词里把步骤写清楚不就行了？pstack 认为不行，有三个失败模式：</p>
+  <ol>
+    <li><strong>你手写的流程会漏步、重排。</strong>官方头号坑："不要在你的提示词里罗列技能/步骤"——手写顺序会打乱或漏掉 playbook 本来会保留的步骤（<a href="https://github.com/cursor/plugins/blob/main/pstack/docs/guide/10-recipes-and-pitfalls.md">guide 10 · Pitfalls</a>）。而且你每次都要重写一遍。</li>
+    <li><strong>agent 自己发挥会跳过"证据步骤"。</strong>不逼它的话，它最爱跳过复现、跳过基线、跳过同界面验证，直接猜个原因就改。playbook 把"人容易忘、模型容易省"的步骤固定在前面。</li>
+    <li><strong>对话变长后流程会淡出。</strong>首条提示词写的东西，几十轮之后就不在注意力中心了；而 playbook 的步骤被<strong>抄进 todo 列表</strong>，每轮都看得见。</li>
+  </ol>
+  <blockquote>分工因此变成：<strong>你的提示词给目标、完成检查、证据与约束；playbook 提供流程与方法。</strong>"A prompt states the intent and the check for done. The playbook supplies the steps, so a few plain sentences beat a spec."<a class="cite" href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/references/prompting.md">[prompting.md]</a></blockquote>
+
+  <h2>三、十条设计动作（Playbook 思路的骨架）</h2>
+  <ol>
+    <li><strong>按任务种类路由。</strong>22 个 playbook 对应 22 种"活"：只读调研、修 bug、性能、爬坡、取证、新功能、重构、原型、像素对齐、写技能、评测、babysit、shipping、过夜运行、自动驾驶、接手、暂停、多阶段计划、清理 worktree、开 PR……每个任务只加载它该用的那份。</li>
+    <li><strong>步骤原文抄进 todo，不改写。</strong>防"扫一眼就漏半步"；todo 是外部记忆，也是对你的公开契约。跳过的步骤留在列表里写 <code>skip: &lt;reason&gt;</code>，把"省略"变成可审计的决定。</li>
+    <li><strong>一句所有权宣言。</strong>主对话亲自负责什么写在最前面：Bug fix 负责"计划、审阅、验证"；Refactoring 负责"契约"；Hillclimb 负责"指标与实验完整性"；Prototype 负责"决策，不是代码"；Shipping 负责"什么能落地"；Multi-phase plan 负责"计划，不是实现"。</li>
+    <li><strong>每一步是一道闸门。</strong>复现没成功不进二分定位；基线没过 benchmark-checklist 不写优化；行为契约没钉住不动结构；"inconclusive" 或 "wrong-surface" 不算通过；行为契约没证明不变就不算重构完成。</li>
+    <li><strong>在判断点行内点名原则。</strong>需要取舍的地方直接写 <code>sequence-verifiable-units</code>、<code>build-the-lever</code>、<code>separate-before-serializing-shared-state</code>、<code>laziness-protocol</code>……原则是短规则，名字一出现，agent 就去读全文再应用。</li>
+    <li><strong>结尾写 <code>**Reply:**</code> 证据契约。</strong>完成不是"我觉得做完了"，而是"回复里必须交出的证据都在"：bug fix 要逐字失败→通过输出；perf 要 baseline、post-fix、delta、artifact 路径；refactoring 要 pin、等价证明、reader-load delta。</li>
+    <li><strong>不合适就现场设计。</strong>大型、跨切面、无人值守、或没有 playbook 匹配 → <code>/figure-it-out</code>：先定可证伪的完成谓词与严格度，再拆单元、建量具、跑循环、留审计线索。持续改进一个指标则是 <code>hillclimb</code>，不是 <code>perf-issue</code>。</li>
+    <li><strong>作者与裁判分离。</strong>独立验证写进流程：Shipping 只认<strong>没写代码</strong>的 verifier 给的 PASS；Autopilot-full 的 owner 不能凭自己的判决合并；Interrogate 只留能重跑复现的发现；Eval 的候选盲测、裁判来自另一厂商。</li>
+    <li><strong>可逆的事直接做，不可逆的事必须停。</strong>Autonomy 把两者分开："Just do it" 对外部可逆动作（发消息、改工单、启动评测）不请示；"Always pause" 只列不可逆写：force-push 共享分支、部署、删数据、给客户发消息。跳过的步骤写原因、谓词绝不放松、冲突只报告——这些都是写死的停线。</li>
+    <li><strong>最少文字，句句改变决定。</strong>写 playbook 的元规则："When in doubt, delete. Keep only prose that changes a decision. Tell it to do the thing and skip the reason."（authoring-a-skill playbook）大多数 playbook 只有 20–30 行。</li>
+  </ol>
+
+  <h2>四、看差异：四种任务，四种"先钉住的事实"</h2>
+  <table>
+    <tr><th>Playbook</th><th>先钉住什么事实</th><th>不可跳过的闸门</th><th>证据契约</th></tr>
+    <tr><td><a href="../reference/0002-playbook-handbook.html#bug-fix">Bug fix</a></td><td>一个能重复的坏行为</td><td>复现 → 二分到唯一幸存机制（运行时证据）→ 同界面修复通过</td><td>失败→通过的输出逐字粘贴</td></tr>
+    <tr><td><a href="../reference/0002-playbook-handbook.html#feature">Feature</a></td><td>命名的数据形状 + 吞吐检查点（4 条 todo）</td><td>architect 定形；多合理形状强制 arena；真实界面验证</td><td>选了什么、为何、检查点、开放决策</td></tr>
+    <tr><td><a href="../reference/0002-playbook-handbook.html#refactoring">Refactoring</a></td><td>行为契约（characterization test / 快照 / harness）</td><td>pin 先于结构；先减后加；真实产物证明行为未变</td><td>pin、等价证明、reader-load delta；无新行为</td></tr>
+    <tr><td><a href="../reference/0002-playbook-handbook.html#perf-issue">Perf issue</a></td><td>被体检过的基线 trace</td><td>七条性能口诀从便宜到贵；修复后同口径复测；对比 artifact</td><td>baseline、post-fix、delta、artifact 路径</td></tr>
+  </table>
+  <p>发现了吗？<strong>四种活的开头都不是"写代码"，而是"确定一个已经存在的事实"。</strong>这就是 playbook 思路和普通提示词最大的不同：普通提示词从"帮我做 X"开始，playbook 从"先拿到 Y 证据"开始。</p>
+
+  <h2>五、Playbook 不是死流程：四个逃生口</h2>
+  <ul>
+    <li><strong>不适用就写 <code>n/a</code>。</strong>Feature 的吞吐检查点四项就算不适用也要保留条目并写 <code>n/a: &lt;reason&gt;</code>，防止"悄悄丢掉"。</li>
+    <li><strong>跳过写 <code>skip: &lt;reason&gt;</code>。</strong>第三方实测记录（<a href="https://qiita.com/Koba_Anfield/items/a7fbba06bb158dae0e11">Qiita · 2026-10-21</a>）里：调查对象是文章而不是代码时，agent 在 todo 里保留第 1 步并写 <code>skip: 対象はコードではなく記事なので…</code>，让用户能事后判断"跳得对不对"。</li>
+    <li><strong>没有剧本就设计剧本。</strong>大型/跨切面/无人值守 → <code>/figure-it-out</code> 现场写一份可审计的流程。</li>
+    <li><strong>唯一的"反着来"剧本是 Prototype。</strong>它故意把 Laziness Protocol 的"最小改动"和代码质量门槛反转："Speed over polish, code quality does not matter, no planning. The rigor is in picking the right design cheaply."——因为原型要交付的是<strong>决策</strong>，不是代码。</li>
+  </ul>
+
+  <h2>六、练习：你会怎么路由？</h2>
+  <p>下面三个请求各该匹配哪个 playbook？<strong>第一个闸门</strong>是什么？先自己答，再展开对照。</p>
+  <div class="card">
+    <p><strong>A.</strong> <code>/poteto-mode the csv export drops its last row since yesterday's deploy. failing job id is 4812. repro first, then fix. done means the 60k-row fixture exports every row.</code></p>
+    <details><summary>对照答案</summary><p><strong>Bug fix。</strong>所有权：Plan, review, verify。第一个闸门：在对应界面亲手复现（用 4812 与 60k 行 fixture）。证据契约：失败→通过的行数输出。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>B.</strong> <code>/poteto-mode move parsing into one module, zero behavior change. record the current output first and prove it's unchanged after.</code></p>
+    <details><summary>对照答案</summary><p><strong>Refactoring。</strong>所有权：the contract。第一个闸门：先钉行为契约（characterization test / 快照 / 等价性 harness——"type check and lint are not a pin"）。证据契约：pin、等价性证明、reader-load delta；不许有新行为。</p></details>
+  </div>
+  <div class="card">
+    <p><strong>C.</strong> <code>/poteto-mode startup takes 1.8s on this fixture. trace it, fix the measured cause, show me before and after.</code></p>
+    <details><summary>对照答案</summary><p><strong>Perf issue。</strong>所有权：the measurement story。第一个闸门：抓基线 trace 并过 <code>benchmark-checklist</code>；然后按"性能口诀"从"别做它"开始想。证据契约：baseline、post-fix、delta、artifact 路径。</p></details>
+  </div>
+
+  <h2>七、一分钟复述</h2>
+  <ol class="takeaways">
+    <li>Playbook = 按任务种类命名的流程文件（不是 slash 命令）：<strong>所有权宣言 + 闸门步骤 + 行内原则/技能 + Reply 证据契约</strong>。</li>
+    <li>它的价值来自分工：你的提示词只说目标、完成检查、证据和约束；步骤由 playbook 供应，并原文抄进 todo，跳步留痕。</li>
+    <li>十个设计动作：按种类路由、原文抄 todo、所有权宣言、步骤即闸门、行内点名原则、Reply 契约、figure-it-out 兜底、作者≠裁判、可逆直接做/不可逆必须停、最少文字。</li>
+  </ol>
+
+  <h2>小测：检索练习</h2>
+  <div id="quiz"></div>
+
+  <h2>本课主资源</h2>
+  <p>通读 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/bug-fix.md">bug-fix.md</a>（2 分钟）与 <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/refactoring.md">refactoring.md</a>（3 分钟），边读边标出四件套；然后浏览 <a href="../reference/0002-playbook-handbook.html">Playbook 手册</a> 的全览表，挑两个你最常用的任务精读。</p>
+
+  <div class="callout">
+    <p><strong>💬 随时提问。</strong>想让我帮你看你自己写的一份 playbook 草稿（终课作业），或者想把某个 playbook 逐句翻译成中文，直接发给我。</p>
+  </div>
+
+  <div class="next-up">
+    <h3>下一课预告</h3>
+    <p><strong>第 3 课 · 路由器提示词精读</strong>：<code>/poteto-mode</code> 只有一百来行，却是一份"宪法"——Non-negotiables 的每一条触发、原则的三条引用规则、Autonomy 的不可逆清单、子代理的模型与"新鲜子代理"纪律、以及回复写作规范。</p>
+  </div>
+
+  <footer class="lesson-nav">
+    <span>课程目录：<a href="../README.md">PStack 学习课程</a></span>
+    <span>第 2 课 / 共 9 课 · 查阅于 2026-12-18</span>
+  </footer>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+DSHQuiz.mount(document.getElementById('quiz'), [
+  {
+    "q": "按 Playbook 思路，/poteto-mode 匹配到剧本后第一件事是：",
+    "options": [
+      "让模型自由发挥后再纠正",
+      "把步骤原文抄进待办清单",
+      "先派三个子代理出去调研",
+      "先写一份详细的执行计划"
+    ],
+    "answer": 1,
+    "explain": "\"Copy its steps into the todolist tool first.\" 原文照抄防漏步；跳过要写 <code>skip: &lt;reason&gt;</code>，不适用写 <code>n/a: &lt;reason&gt;</code>。<a href=\"https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/SKILL.md\">poteto-mode/SKILL.md</a>"
+  },
+  {
+    "q": "每个 playbook 标题下加粗的 \"You own …\" 一句，主要规定的是：",
+    "options": [
+      "子代理必须完成哪些活",
+      "用户最后需要审批什么",
+      "模型需要先阅读什么",
+      "主对话亲自负责什么"
+    ],
+    "answer": 3,
+    "explain": "它把主对话不可下放的责任钉死：例 Bug fix \"Plan, review, verify\"；Hillclimb \"the metric and the experiment's integrity\"；Shipping \"what lands\"。实现常委派，负责不可委派。"
+  },
+  {
+    "q": "关于 playbook 的结尾 \"**Reply:**\" 一行，最准确的理解是：",
+    "options": [
+      "它定义完成所需的证据",
+      "它只是礼貌的结束语",
+      "它规定回复的语气风格",
+      "它列出可选的参考链接"
+    ],
+    "answer": 0,
+    "explain": "Reply 契约就是\"完成\"的定义：如 Bug fix 必须逐字粘贴 failing-then-passing 输出，Perf 必须给 baseline、post-fix、delta、artifact path。没有这些证据就不算完成。"
+  },
+  {
+    "q": "某个 playbook 的步骤在这单任务中确实用不上，正确做法是：",
+    "options": [
+      "直接删掉那一步不就行了",
+      "改换一个完全无关的剧本",
+      "保留该步骤并注明跳过原因",
+      "把该步骤标记为不适用就好"
+    ],
+    "answer": 2,
+    "explain": "跳过仍保留在 todo 里并写 <code>skip: &lt;reason&gt;</code>，不适用写 <code>n/a: &lt;reason&gt;</code>——让省略成为可审计的决定，而不是悄悄消失。 规范写法：跳过保留并写 <code>skip: &lt;reason&gt;</code>，不适用写 <code>n/a: &lt;reason&gt;</code>。"
+  },
+  {
+    "q": "哪个 playbook 故意反转了\"最小改动、代码质量要好\"的常规纪律？",
+    "options": [
+      "重构用的那个剧本",
+      "落地用的那个剧本",
+      "调研用的那个剧本",
+      "原型用的那个剧本"
+    ],
+    "answer": 3,
+    "explain": "它叫 Prototype（原型）playbook：\"Speed over polish, code quality does not matter, no planning. The rigor is in picking the right design cheaply.\" 它交付的是决策，不是可上线代码。"
+  },
+  {
+    "q": "大型迁移、跨切面改造、无人值守这类没有现成剧本的活，会被路由到：",
+    "options": [
+      "先做文字清理的技能",
+      "现场设计流程的技能",
+      "复述上一条话的技能",
+      "先写失败测试的技能"
+    ],
+    "answer": 1,
+    "explain": "<code>figure-it-out</code> 把流程本身当交付物：定义可证伪完成谓词、量化范围、定严格度、拆单元、建验证 harness、科学循环、留审计线索。 分别是 /unslop、/figure-it-out、/bro、/tdd。"
+  }
+]);
+</script>
+</body>
+</html>

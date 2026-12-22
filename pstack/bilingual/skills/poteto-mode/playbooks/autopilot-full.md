@@ -1,0 +1,49 @@
+### 全自动驾驶
+### Autopilot-full
+
+**你拥有裁定，从不拥有 PR。每个 PR 由一名负责人从构建一路带到合并；只有从未写过这段代码的 swarm 证明了将要合入的代码，任何 PR 才能合并。**
+
+**You own the verdicts, never the PRs. One owner carries each PR from build to merge, and nothing merges until your swarm, which never wrote the code, has proven the code that lands.**
+
+一份裁定覆盖一个补丁，绿灯 CI 覆盖一个 head。第 4 步只跑一次完整 swarm，只有重大改动才再跑。`playbooks/shipping.md` 里的 patch-id 规则可以让某条通道的结果继续沿用，但每个新 head 都需要自己的绿灯 CI。
+
+A verdict covers one patch and green CI covers one head. Step 4 runs a full swarm once, and again only for a major change. The patch-id rule in `playbooks/shipping.md` can carry a lane's result, and every new head needs its own green CI.
+
+1. **操作者的闸门优先。** 授权只覆盖队列里的条目，因此操作者指明归自己的条目，以及队列之外的 PR，都停在 merge-ready 状态。要求说明计划不算放行。
+   **The operator's gates come first.** The grant covers only the queue's items, so items the operator names as theirs and PRs outside the queue stop at merge-ready. A request to state the plan is not a go.
+2. **每个 PR 生成一名负责人，并把它的工作放在接替者找得到的地方。** 整个项目只确定一次 forge。默认使用 GitHub CLI（`gh`）。若 `command -v origin` 成功且 Origin 能解析该仓库，则所有 PR 操作都用 `origin pr`；否则留在 `gh`，并记录这次回退。绝不要求 Graphite（`gt`）。每名负责人都是一个 Cursor 云代理，负责构建、按 `playbooks/opening-a-pr.md` 发起 PR、在真实产物上证明改动、按 `playbooks/babysit.md` 看护到全绿，并在第 4、5 步放行后合并。凡该剧本要求报告变基的地方，负责人就自行对其分支变基，并用 `git push --force-with-lease` 发布。
+   **Spawn one owner per PR, and keep its work where a replacement can find it.** Resolve the forge once for the program. GitHub CLI (`gh`) is the default. If `command -v origin` succeeds and Origin can resolve the repository, use `origin pr` for every PR operation. Otherwise stay on `gh` and record the fallback. Never require Graphite (`gt`). Each owner is a Cursor cloud agent that builds, opens its PR per `playbooks/opening-a-pr.md`, proves the change on the real artifact, babysits to green per `playbooks/babysit.md`, and merges once steps 4 and 5 clear it. Where that playbook says to report a rebase, the owner rebases its own branch and publishes it with `git push --force-with-lease`.
+
+   尽早发起 PR，让 CI 和机器人跟工作并行跑起来。只有过完 slop 清理（来自 `cursor-team-kit` 插件的 `deslop` 技能（`/deslop`））和 `/no-comments` 这一关，代码才算就绪，这样完整 swarm 验证的是已经定稿的代码。然后在自证之前变基到当前主干，并报告 code-ready head，让验证跑在补丁将要合入的基底上。之后每换一个 head 都要报告；自证、CI 和看护全部完成后，报告 merge-ready。修复轮次留在那个基底上，除非主干发生冲突、弄坏 CI，或合入了已知针对相同文件的并发改动——因为每次变基都会让 CI 重头再来。在 code-ready 推送之前，以及之后每次需要验证者的推送之前，都要在已提交的 head 上对涉及的路径运行仓库检查。
+
+   Open the PR early so CI and bots run alongside the work. The code is ready only after the slop-strip (the `deslop` skill from the `cursor-team-kit` plugin (`/deslop`)) and the `/no-comments` pass, so the full swarm runs on finished code. Then rebase onto current trunk and report the code-ready head before self-proof, so verification runs on the base the patch lands on. Report every later head, and merge-ready once self-proof, CI, and babysit are done. Fix rounds stay on that base unless trunk conflicts, breaks CI, or lands a known concurrent change to the same files, because each rebase restarts CI. Run the repo's checks for the touched paths on the committed head before the code-ready push and before a later push that needs a verifier.
+
+   假定 VM 会挂。开始后尽快推送，并按 **show-me-your-work** 技能在根代理的存储区（路径见系统提示词）里建立决策轨迹，之后每完成一个单元、开始下一个之前先推送。凡是生成子代理的一方，都要在那个存储区里记下它的 id、状态，以及同类代理以往运行得出的卡死时长（stuck-after runtime），这样即使父代理挂掉，根代理也能探测它。只强推你自己的分支，`--force-with-lease` 要钉在你上次推送或接手时的 SHA 上；凡是遇到不是你做的推送，停下并向根代理报告。
+
+   Assume the VM dies. Soon after starting, push and start a decision trail in the root agent's store (path in the system prompt) per the **show-me-your-work** skill, then push each finished unit before you start the next. Whoever spawns a subagent records its id, state, and a stuck-after runtime from past runs of its kind in that store, so the root can probe it if the parent dies. Force-push only your own branch, with `--force-with-lease` pinned to the SHA you last pushed or took over, and on any push you did not make, stop and report to the root.
+3. **各负责人平行地基于主干运行，绝不堆叠，** 这样每个 PR 各自独立合入。
+   **Run owners in parallel off trunk, never stacked,** so each PR lands on its own.
+4. **用 swarm 验证一次。** 完整 swarm 只在 code-ready head 上跑一次。只有出现新行为、重新设计或大量新增 diff 时，才再跑一次完整 swarm。变基、解决合并冲突或小修，在新 head 上派一名验证者即可；仅改措辞的改动不需要验证。按 **swarm** 技能在 code-ready 的 SHA 上扇出多名独立验证者。它们重跑各道闸门，通过真实界面自己的控制技能（例如 `cursor-team-kit` 里的 `control-ui` 或 `control-cli`）或具名驱动，在真实界面上实时证明承重行为，并审计 diff。缺少实时通道，或在你审计 merge-ready 报告所附的回执之前，裁定都不算干净——因为没有哪条通道会相信它没核实过的说法。
+   **Swarm-verify once.** A full swarm runs once, at the code-ready head. Another full swarm runs only for new behavior, a redesign, or a large new diff. A rebase, a merge-conflict resolution, or a minor fix gets a single verifier at the new head, and a wording-only change gets none. Fan out independent verifiers at the code-ready SHA per the **swarm** skill. They re-run the gates, prove the load-bearing behavior live on the real surface through its control skill (such as `control-ui` or `control-cli` from `cursor-team-kit`) or a named driver, and audit the diff. The verdict is not clean without the live lane, or before you audit the merge-ready report's receipts, because no lane trusts a claim it has not checked.
+
+   只有能拿出来给人看的问题才阻塞 PR：在 head 上有失败的运行，或 PR 把某行文档写错了。PR 的基础分支本来就有的问题（无论是主干，还是 PR 栈中位于它下面的那个 PR），不构成阻塞，除非该 PR 复制了它或新触达了它。只有用户会撞上的 bug、失败的闸门，或随版本交付的错误文档才阻塞，其余一切放进后续跟进。
+
+   Block a PR only for a problem you can show, with a failing run at the head or a doc line the PR made wrong. A problem the PR's base already has, whether trunk or the PR below it in a stack, doesn't block unless the PR copies it or newly reaches it. Only a bug a user would hit, a failed gate, or a wrong shipped doc blocks, and everything else goes in a follow-up.
+5. **负责人只合并你验证过、且在其落地的那个主干上测过的内容。** 光是 CI 全绿，永远不足以授权合并。swarm 的各条通道一旦开始运行，合并准备就变基到当前主干，报告新的 head，并等待 CI 全绿。
+   **The owner merges only what you verified, tested on the trunk it lands on.** Green CI alone never authorizes a merge. Once the swarm's lanes have started, merge prep rebases onto current trunk, reports the new head, and waits for green CI.
+
+   合并前一刻，先拉取主干，判断它的改动是否会影响该补丁——因为主干每动一次就变基一次，永远没完。如果将要落地的代码从未被测过，例如发生冲突、双方都改了同一个文件，或 PR 会运行的检查发生了变化，就变基并等待 CI。双方都改动的 lockfile，只要在合并结果上冻结安装（frozen install）通过，且该 PR 改动的包在那里解析出的版本与 head 上相同，就无需变基——因为这次安装检验的正是将要合入的 lockfile，而安装失败则意味着必须靠变基来修复。当主干改了该补丁的调用方，或改了补丁依赖的东西（例如它调用的代码或某个依赖版本），就在合并结果上运行该补丁的检查，通过即合并。否则直接合并。如果主干会迫使在合并准备之后做第三次变基，就停下并向根代理报告，由根代理为相互冲突的工作排定顺序。
+
+   Right before merging, fetch trunk and ask whether its changes can affect the patch, because rebasing for every trunk move never ends. Rebase and wait for CI when the code that would land was never tested, as with a conflict, a file both sides changed, or a change to which checks run for the PR. A lockfile both sides changed needs no rebase when a frozen install passes on the merge result and the packages the PR changes resolve there as on the head, because that install tests the lockfile that would land, and a failing install means the rebase must repair it. When trunk changed a caller of the patch or something the patch depends on, such as code it calls or a dependency version, run the patch's checks on the merge result and merge on a pass. Otherwise merge. If trunk would force a third rebase past merge prep, hold and report to the root, which sequences the colliding work.
+6. **运行根层。** 任何放宽闸门的做法，例如调高预算或加入白名单条目，都需要先有验证者的证明，再由你重新会签，因为想要绿灯的正是负责人。如果授权涵盖批准事项，这份会签就是批准；负责人对此的记录要指向你的会签，供通道核查。被禁用或设为软失败（soft-fail）的检查一律取消放宽，因为它不再守护任何情况。绝不要给出或绕过 forge 强制执行的批准，因为任何会签都覆盖不了它。
+   **Run the root layer.** Anything that loosens a gate, such as a raised budget or an allowlist entry, needs a verifier's proof and then your fresh countersign, because the owner is the one who wants green. Under a grant that covers approvals, that countersign is the approval, and the owner's record of it points at your countersign for a lane to check. A disabled or soft-failed check always comes out, because it stops guarding every case. Never give or bypass an approval the forge enforces, because no countersign covers it.
+
+   操作者放行后，启用 `/loop 1h` 持续审计，直到没有委派出去的工作剩下——因为长跑会漂移，agent 会悄无声息地卡住。每一轮（tick）都从主干重读本剧本并修正漂移，比如未报告的 head 或未登记的 agent，办法是让它的负责人补记——因为漂移是记录上的缺口，不是卡死。它探测每一个 agent，直到最末端的通道，并按副作用评判每个 agent——因为状态文本和摘要可能掩盖卡死的子代理。agent 报错、无法开启新一轮对话，或超过卡死时长（stuck-after runtime）仍无新动静，就算卡死；负责人到第一轮时既没推送也没写下一行轨迹，同样算卡死。在等你或等操作者的 agent 不算卡死，所以要回应它。卡死的 agent 立刻替换，不必等它停下来。某一轮若为操作者带来了变化，结尾按 **ketchup** 技能向操作者同步近况；什么都没变的那轮保持安静。
+
+   On the operator's go, arm `/loop 1h` to audit until no delegated work is left, because long runs drift and agents stall silently. Each tick re-reads this playbook from trunk and fixes drift, such as an unreported head or an unrecorded agent, by having its owner record it, because drift is a gap in the record, not a stall. It probes every agent, down to the leaf lanes, and judges each by its side effects, because status text and summaries can hide a stuck child. An agent is stuck when it errors, cannot start turns, or shows nothing new past its stuck-after runtime, and so is an owner that has neither pushed nor written a trail row by the first tick. One waiting on you or the operator is not stuck, so answer it. Replace a stuck agent at once, without waiting for its stop to land. A tick that changed something for the operator ends by catching them up per the **ketchup** skill, and one that changed nothing stays quiet.
+7. **操作者一喊停，立刻停止作业。** 暂停令以零写入指令下达到每名负责人。各自报告当前进展，并保留自己的任务简报（brief），直到操作者解除。
+   **Stand down at once on the operator's stop.** A hold reaches every owner as a zero-writes order. Each reports where it stands and keeps its brief until the operator releases it.
+
+**回复（Reply）：** 按 **ketchup** 技能向操作者同步近况，涵盖每个 PR 的状态与裁定、已合并的内容、各项会签及其理由、尚未解除的操作者闸门，以及暂存的后续跟进，并附上每个 PR 和决策轨迹的链接。
+
+**Reply:** catch the operator up per the **ketchup** skill, covering each PR's state and verdict, what merged, countersigns and why, open operator gates, and parked follow-ups, with links to each PR and the trails.

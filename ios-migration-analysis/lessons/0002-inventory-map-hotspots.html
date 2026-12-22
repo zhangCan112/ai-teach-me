@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0002 · 现状地图：两周看清一个陌生代码库</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="course-header">
+  <span>顾问级 iOS 代码迁移分析 · <a href="../GLOSSARY.md">词汇表</a> · <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · <a href="../reference/0002-inventory-commands.html">命令手册</a></span>
+  <span>第 2 课 / 8　·　<a href="0001-migration-analysis-produces-decisions.html">← 上一课</a></span>
+</header>
+
+<h1>现状地图：两周看清一个陌生代码库</h1>
+<p class="subtitle">三份交付物的第一份。核心技能：让 git 历史替你说话。</p>
+
+<div class="box mission">
+  <div class="box-title">本课与你真实项目的关系</div>
+  <p style="margin:0">第 1 课定了方向（增量绞杀），接下来第一个硬产出就是<strong>现状地图</strong>。本课教你一套<strong>今天就能在自己仓库上跑</strong>的盘点方法——课末的作业就是它的第一版。命令都在<a href="../reference/0002-inventory-commands.html">命令手册</a>里，PowerShell 和 bash 双版本。</p>
+</div>
+
+<h2><span class="secno">§1</span>为什么"打开代码读一遍"不算盘点</h2>
+
+<p>面对陌生代码库，工程师的本能是打开 Xcode 从入口开始读。但研究数据是：开发者大部分时间花在<strong>理解既有系统</strong>上，而不是写新代码<sup><a href="#f1">[1]</a></sup>。靠人肉阅读理解一个 45 万行的工程，两周连入口都摸不全。</p>
+
+<p>Tornhill 的行为代码分析（Behavioral Code Analysis）给出另一个视角<sup><a href="#f1">[1]</a><a href="#f2">[2]</a></sup>：</p>
+
+<blockquote>
+  我们永远无法从代码的单一快照理解一个软件系统。要看它<strong>如何演化</strong>、<strong>开发组织如何与它互动</strong>。Behavioral Code Analysis = 代码 + 人 + 上下文。
+  <span class="who">— Adam Tornhill, <a href="https://www.usenix.org/conference/srecon24emea/presentation/tornhill">Treat Your Code as a Crime Scene</a>（SREcon 2024）</span>
+</blockquote>
+
+<p>翻译成顾问语言：<strong>git 历史是免费的、全量的、无人说谎的访谈记录</strong>。代码快照告诉你"是什么"，提交历史告诉你"哪里痛、谁在痛、痛了多久"。现状地图要同时画这两层。</p>
+
+<h2><span class="secno">§2</span>六维盘点：每个维度喂一个决策</h2>
+
+<p>盘点的纪律在于：<strong>不喂决策的测量都是装饰</strong>。每个维度都必须对应路线图上的某个格子：</p>
+
+<table>
+  <tr><th>维度</th><th>测什么</th><th>喂给哪个决策</th></tr>
+  <tr><td>规模</td><td>行数/文件数、语言构成、目标数</td><td>重写 vs 增量的边界判断（第 1 课）</td></tr>
+  <tr><td>模块与依赖</td><td>依赖图、环、层级方向</td><td>切片怎么切、模块边界划哪（第 3 课）</td></tr>
+  <tr><td>变更热区</td><td>churn × 复杂度矩阵</td><td>切片排序：先迁哪、后迁哪（第 4 课）</td></tr>
+  <tr><td>测试覆盖</td><td>按模块/切片的分布</td><td>特征测试的投放顺序（第 5 课）</td></tr>
+  <tr><td>风险点</td><td>支付/账号/推送等高危区</td><td>风险登记册置顶条目（第 4 课）</td></tr>
+  <tr><td>人的地图</td><td>知识集中度、Conway 边界</td><td>模块边界向团队边界对齐（第 7 课）</td></tr>
+</table>
+
+<h2><span class="secno">§3</span>签名技能：变更热区分析</h2>
+
+<p>Tornhill 对热点（hotspot）的定义是两个信号的<strong>交集</strong>：<strong>高频变更</strong>（团队总在那里工作）× <strong>高复杂度</strong>（那里难以安全修改）。单独任何一个都不够——高变更的低复杂度代码是健康的正常迭代，高复杂度但没人碰的代码只是冷冻着的债<sup><a href="#f1">[1]</a></sup>。</p>
+
+<p>实践里复杂度可以先用<strong>行数</strong>做代理指标（快、够用），churn 用 git 的 numstat 聚合。四象限读法：</p>
+
+<table>
+  <tr><th></th><th>高复杂度</th><th>低复杂度</th></tr>
+  <tr><td>高 churn</td><td><strong>热点</strong>：迁移最大收益区，也是最大风险区——先补安全网再动</td><td>正常迭代：健康区，按需迁移</td></tr>
+  <tr><td>低 churn</td><td>冷冻区：默认<strong>不迁</strong>，写明重评条件</td><td>放心区：不值得投入分析</td></tr>
+</table>
+
+<div class="sidenote">
+  <span class="sn-label">热区优先 vs 叶子优先？</span>
+  看似矛盾（AWS 说叶子优先建立信心，热区说收益最大先做），其实是两个不同的问题：<strong>第一个切片</strong>选低风险叶子练手（第 4 课），<strong>整体排序</strong>让高热区尽早进入批次，缩短双栈共存期。矛盾消解于"排序看收益，首发看风险预算"。
+</div>
+
+<h3>时间耦合：地图的第二个图层</h3>
+
+<p>同一批 commit 里总是结伴出现的文件对，存在<strong>时间耦合（temporal coupling）</strong>——它们之间未必有 import 关系，但"改 A 必改 B"。Tornhill 的警告：时间耦合在<strong>违背架构原则</strong>时才致命（比如一个设计上无关的模块总跟着另一个动）<sup><a href="#f1">[1]</a></sup>。对迁移分析它是免费的接缝探测器：耦合对就是切片边界的天然候选——也是模块拆分的天然反例。</p>
+
+<h2><span class="secno">§4</span>工具链（2026 现状）</h2>
+
+<table>
+  <tr><th>用途</th><th>工具</th><th>备注</th></tr>
+  <tr><td>规模统计</td><td><code>scc</code> / <code>cloc</code></td><td>秒级出结果，含语言分布</td></tr>
+  <tr><td>热区/churn/时间耦合</td><td>git 原生命令 + 聚合脚本</td><td>零依赖，命令手册里有现成一行流</td></tr>
+  <tr><td>深度行为分析</td><td><a href="https://github.com/adamtornhill/code-maat">Code Maat</a> / <a href="https://codescene.com/">CodeScene</a></td><td>Code Maat 开源（Java），CodeScene 是 Tornhill 的商业产品（有试用）</td></tr>
+  <tr><td>死代码盘点</td><td><a href="https://github.com/peripheryapp/periphery">Periphery</a></td><td>2026-08 原仓库归档，作者转商业版 periphery.pro；社区分支 <code>tiny-earth-moon/periphery</code> 持续维护<sup><a href="#f3">[3]</a></sup></td></tr>
+  <tr><td>依赖图可视化</td><td><a href="https://tuist.dev/en/docs/cli/graph">tuist graph</a></td><td>输出 dot/json/png/svg，<code>--algorithm circo</code> 专查循环依赖</td></tr>
+  <tr><td>覆盖率分布</td><td><code>xcrun xccov view --report</code></td><td>按 target/文件拆分看，不看总分</td></tr>
+</table>
+
+<p>所有 git 命令的 PowerShell 与 bash 双版本在<a href="../reference/0002-inventory-commands.html">《盘点命令手册》</a>——那是你做真实项目时真正会反复打开的页面。</p>
+
+<!-- ==================== 决策演练 ==================== -->
+<section class="practice">
+  <header>决策演练 · 读数判断</header>
+  <div class="body">
+    <p>这次不是选策略，是<strong>拿着盘点数据做判断</strong>——顾问日常里更高频的动作。每张卡给你真实质感的数据片段。</p>
+    <div id="drill"></div>
+  </div>
+</section>
+
+<!-- ==================== 检索练习 ==================== -->
+<section class="practice">
+  <header>检索练习 · RETRIEVAL</header>
+  <div class="body">
+    <div id="quiz"></div>
+  </div>
+</section>
+
+<h2><span class="secno">§5</span>真实项目作业</h2>
+
+<div class="box">
+  <div class="box-title">在 YOUR 真实仓库上跑一遍（约 30 分钟）</div>
+  <ol>
+    <li>打开<a href="../reference/0002-inventory-commands.html">命令手册</a>，跑步骤 1–4（规模 → 热区 → 时间耦合 → 人的地图）</li>
+    <li>记下三样东西：<strong>① Top 5 热点文件</strong>（churn × 行数）；<strong>② 一对让你意外的时间耦合</strong>；<strong>③ 一个 bus factor 风险</strong>（单人贡献 &gt;80% 的模块）</li>
+    <li>回到对话里把结果贴给我——我帮你判读，并以此为输入定制第 3 课（差距分析与接缝识别）</li>
+  </ol>
+  <p style="margin:0">这就是"边学边练真实案例"的运转方式：每一课的作业都是你迁移评估报告的一块砖。</p>
+</div>
+
+<h2><span class="secno">§6</span>精读推荐</h2>
+
+<div class="box cite">
+  <p><strong>本周精读（全部免费，按优先级）：</strong></p>
+  <ol>
+    <li><strong>主源</strong>：Adam Tornhill，<a href="https://www.adamtornhill.com/articles/crimescene/codeascrimescene.htm"><em>Code as a Crime Scene</em></a>（2013 原始文章，25 分钟）——热区与时间耦合方法论的免费起点，本课 §3 的原产地。</li>
+    <li>Adam Tornhill，<a href="https://www.usenix.org/system/files/srecon24emea_slides-tornhill.pdf"><em>Treat Your Code as a Crime Scene</em> 幻灯片</a>（SREcon 2024，15 分钟速览）——十年案例沉淀后的最新表述，含组织度量与 truck factor。</li>
+  </ol>
+  <p style="margin-bottom:0">想系统深入再上书：<a href="https://pragprog.com/titles/atcrime2/your-code-as-a-crime-scene-second-edition/">《Your Code as a Crime Scene》第二版</a>（2024，336 页）——第 3、4 课的方法论主干都出自这里。</p>
+</div>
+
+<div class="nextup">
+  <strong>下一课</strong><br>
+  第 3 课《差距分析与接缝识别：在哪里下刀》——把现状地图叠到目标架构上，找出 seam、定出切片。你的热区数据将成为课堂素材。<br>
+  <a href="0003-gap-analysis-and-seams.html">进入第 3 课 →</a>
+</div>
+
+<div class="box">
+  <div class="box-title">你的老师就在旁边</div>
+  <p style="margin:0">作业跑不出来（权限、monorepo 结构、squash 历史太粗）？数据判读没把握？想让我把某个演练场景换成你仓库里的真实文件？<strong>直接回对话里找我</strong>。</p>
+</div>
+
+<footer>
+  <ol>
+    <li id="f1">Adam Tornhill. <a href="https://www.usenix.org/conference/srecon24emea/presentation/tornhill">Treat Your Code as a Crime Scene</a>. USENIX SREcon 2024.（<a href="https://www.usenix.org/system/files/srecon24emea_slides-tornhill.pdf">幻灯片 PDF</a>）</li>
+    <li id="f2">Adam Tornhill. <a href="https://www.adamtornhill.com/articles/crimescene/codeascrimescene.htm">Code as a Crime Scene</a>. 2013；<a href="https://pragprog.com/titles/atcrime2/your-code-as-a-crime-scene-second-edition/">《Your Code as a Crime Scene》2nd ed.</a> Pragmatic Bookshelf, 2024.</li>
+    <li id="f3">Swift Forums. <a href="https://forums.swift.org/t/periphery-unused-code-detector-community-maintained-fork-now-available/90283">Periphery community-maintained fork now available</a>. 2026-10.</li>
+    <li>Tuist. <a href="https://tuist.dev/en/docs/cli/graph">tuist graph — CLI 文档</a>.</li>
+  </ol>
+  命令速查见 <a href="../reference/0002-inventory-commands.html">《盘点命令手册》</a> · 全景见 <a href="../reference/0001-migration-analysis-map.html">方法地图</a> · 资源见 <a href="../RESOURCES.md">RESOURCES.md</a>
+</footer>
+
+</main>
+
+<script src="../assets/drill.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+Drill.mount(document.getElementById("drill"), {
+  title: "五段数据片段，五次判断。假设背景：12 万行 UIKit+MVC，准备迁 SwiftUI+MVVM+模块化。",
+  cards: [
+    {
+      title: " hotspot 榜首",
+      context: "近 12 个月热区盘点 Top 1：<table><tr><th>文件</th><th>行数</th><th>提交数</th><th>churn</th><th>覆盖率</th></tr><tr><td>PaymentVC.swift</td><td>4,800</td><td>214</td><td>38,000</td><td>12%</td></tr></table>两周一次发版，每次几乎都动它。",
+      options: [
+        { label: "风险登记册置顶 + 特征测试前置，再排切片", verdict: "good",
+          why: "高热 × 高复杂 × 低覆盖 = 教科书级危险组合。它的双栈共存成本最高（每两周两份代码都要改），所以<strong>要尽早进入迁移批次</strong>；但 12% 覆盖意味着没有安全网，特征测试必须前置（第 5 课）。两个判断同时成立，不矛盾。" },
+        { label: "热区优先，直接排首批迁移", verdict: "ok",
+          why: "热区直觉正确——共存期最贵的文件最该早迁。但跳过安全网前置，第一个切片就在 4800 行 12% 覆盖上动刀，风险预算不允许。先补网，紧随其后就迁它。" },
+        { label: "太复杂了，留到最后处理", verdict: "bad",
+          why: "排最后 = 它在整个迁移周期里持续双份维护（每两周同步改两次），累积成本最高；且最后阶段团队疲劳、时间压力最大，恰恰最容易出错的位置放最难的动作。" }
+      ],
+      source: { label: "Tornhill：热点反映的是概率风险", url: "https://www.adamtornhill.com/articles/crimescene/codeascrimescene.htm" }
+    },
+    {
+      title: "冷冻的 LegacyCore",
+      context: "LegacyCore/ 目录 3.1 万行（网络层 + 数据模型 + 工具杂烩），近 3 年仅 5 次提交，全部是小修。无测试。团队谈之色变。",
+      options: [
+        { label: "默认不迁，写明重评触发条件", verdict: "good",
+          why: "低变更 × 高复杂 = 冷冻区。第 1 课'不迁'结论在数据维度的应用：它不痛。<strong>目标是对边界不是 100%</strong>。写清触发条件（如：迁它的调用方时被迫触碰、性能或安全事件、需要共享给新 App）——这是活文档，不是免责声明。" },
+        { label: "大爆炸重写，一劳永逸", verdict: "bad",
+          why: "3.1 万行零测试、行为只有代码知道、三年没人敢碰——Fowler 三个重写陷阱全中。它稳定运行且低变更，重写的期望收益是零，风险敞口是全部。" },
+        { label: "排进首批，先啃硬骨头", verdict: "bad",
+          why: "首批切片的使命是建立信心与肌肉记忆（AWS 指南），把全库最黑的盒子放第一批，等于用项目政治资本赌博。" }
+      ],
+      source: { label: "AWS：选好起点给团队信心", url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html" }
+    },
+    {
+      title: "依赖图上的环",
+      context: "依赖盘点发现：<code>Analytics ⇄ UserProfile</code> 互相 import（Analytics 读用户画像，UserProfile 里埋点）。原计划先抽 UserProfile 模块。",
+      options: [
+        { label: "先断环再抽模块", verdict: "good",
+          why: "SPM 会直接拒绝循环 target 依赖，硬抽必失败。标准解法：引入反向 seam——UserProfile 定义 <code>AnalyticsTracking</code> 协议（依赖倒置），Analytics 实现之；或用事件总线解耦。断环本身就是目标架构的一部分，先做不亏。" },
+        { label: "两个合成一个大模块", verdict: "bad",
+          why: "用'放到一起'消灭依赖问题：耦合被合法化，模块边界名存实亡。Wayfair 的教训——为了快速完成模块化而合出的耦合巨块，后面最难拆。" },
+        { label: "硬抽，让编译错误暴露耦合面", verdict: "ok",
+          why: "'让编译器找耦合'是一个真实流派，对小范围有效；但对整个 target 级迁移，一次暴露几十个编译错误会冻结团队数周。适合页面级切片，不适合模块级首抽。" }
+      ],
+      source: { label: "vburojevic：依赖图要一分钟讲得清", url: "https://vburojevic.dev/blog/modular-ios-apps-spm" }
+    },
+    {
+      title: "支付模块的 82% 先生",
+      context: "人的地图：近 24 个月 <code>Features/Payment/</code> 的提交中，一位高级工程师占 82%。HR 通知：他两个月后离职。",
+      options: [
+        { label: "知识捕获进风险登记册 + 该模块特征测试最优先", verdict: "good",
+          why: "Bus factor 1 + 两个月窗口 = 全项目最高优先级风险。动作有二：<strong>①</strong> 趁人在，把'只有他知道'的边界行为做成特征测试（可执行文档比访谈笔记活得久）；<strong>②</strong> 风险登记册立条目：概率高、影响致命、缓解=结对盘点、负责人=具名。这比任何架构讨论都急。" },
+        { label: "让他走之前把模块重写掉", verdict: "bad",
+          why: "两个月重写 4800 行核心支付？没有安全网、没有验收基准、没有回滚余地。人走了知识照样丢，还把旧代码的隐性行为也一并烧掉。" },
+        { label: "安排知识转移访谈并写文档", verdict: "ok",
+          why: "比不做好，但散文文档会腐烂、无人验证、无法回归。优先级排序上：可执行的特征测试 &gt; 访谈文档。时间不够时先测后谈。" }
+      ],
+      source: { label: "Tornhill SREcon24：Unhealthy Code with a Low Truck Factor", url: "https://www.usenix.org/system/files/srecon24emea_slides-tornhill.pdf" }
+    },
+    {
+      title: "45% 的陷阱",
+      context: "管理层问：'我们总覆盖率 45%，迁移够不够？'你手上有按模块拆分的覆盖率分布：核心层 61%、支付 12%、设置页 3%、废弃的实验模块 0% 但已无流量。",
+      options: [
+        { label: "按切片分布回答：数字只在切片上有意义", verdict: "good",
+          why: "总分是政治数字，分布才是工程数字。正确回答姿势：'设置页要迁先补到 X；支付 12% 是当前最大风险，特征测试已排期；实验模块建议删除而非迁移（顺便让 45% 变好看）。'<strong>测量必须落到切片粒度才喂决策</strong>——这也是为什么覆盖维度在盘点表里对应'特征测试投放顺序'。" },
+        { label: "先全库补测试到 80% 再迁移", verdict: "bad",
+          why: "'先全面 X 再迁移'是大爆炸换了件马甲。45%→80% 的投入可能超过迁移本身，且大部分测试补在低变更区——测了永远不会改的代码。按切片补，迁哪补哪。" },
+        { label: "45% 不够/够了，直接给结论", verdict: "bad",
+          why: "接受了总分框架就输了：无论答够还是不够，下一个问题都会是'那要补多少'，而你手里的分布数据本来可以直接终结这场对话。" }
+      ],
+      source: { label: "Feathers：遗留代码的定义是没有测试的代码", url: "https://www.informit.com/store/working-effectively-with-legacy-code-9780131177055" }
+    }
+  ]
+});
+
+Quiz.mount(document.getElementById("quiz"), {
+  title: "四题，凭记忆。做完再回正文核对。",
+  questions: [
+    {
+      q: "变更热区（hotspot）的严格定义是什么？",
+      options: [
+        "全库中代码行数最多的文件",
+        "高频变更与高复杂度交集区",
+        "提交次数最频繁的那位工程师",
+        "缺陷密度统计中最高的区域"
+      ],
+      answer: 1,
+      why: "两个信号的<strong>交集</strong>：高频变更（团队总在那工作）× 高复杂度（难以安全修改）。单独任何一个都不是热点（§3）。"
+    },
+    {
+      q: "两个文件总在同一 commit 出现，说明什么？",
+      options: [
+        "它们存在时间耦合需一起变更",
+        "它们的代码行数在同步地增长",
+        "写它们的人通常就是同一个人",
+        "它们之间一定存在显式的依赖"
+      ],
+      answer: 0,
+      why: "这是<strong>时间耦合</strong>：改 A 必改 B。注意它<strong>不必然</strong>有 import 关系（所以 D 错）——恰恰因此它才宝贵：静态分析看不见的隐性耦合，git 历史看得见（§3）。"
+    },
+    {
+      q: "对低变更频率但高复杂度的区域，顾问的默认处置是？",
+      options: [
+        "列为首批迁移切片并尽早处理",
+        "马上安排专项重构降低复杂度",
+        "默认不动并写明重评触发条件",
+        "先补齐特征测试再排进路线图"
+      ],
+      answer: 2,
+      why: "低 churn × 高复杂度 = <strong>冷冻区</strong>：它不痛，默认不动，但要把'什么情况下重新评估'写进文档（演练卡 2）。A 违反首批练手原则，D 是给要动的区域准备的，不动就不需要。"
+    },
+    {
+      q: "现状地图中「人的地图」维度主要喂给哪个决策？",
+      options: [
+        "目标技术栈的具体选型组合",
+        "各切片实现的技术难度评估",
+        "度量门禁指标的基线值设定",
+        "风险登记册与模块边界划分"
+      ],
+      answer: 3,
+      why: "知识集中度（bus factor）喂<strong>风险登记册</strong>；提交聚类显影的团队边界喂<strong>模块边界</strong>（Conway：模块边界要向团队边界对齐）（§2、第 7 课）。"
+    }
+  ]
+});
+</script>
+
+</body>
+</html>

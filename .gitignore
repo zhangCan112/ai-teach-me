@@ -1,0 +1,46 @@
+# Local tool state (pinpoint annotations, archives, logs)
+.pinpoint/
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets*.json
+.secrets/
+
+# Optional local upstream snapshot for bilingual validation
+.pstack-upstream/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+out/
+coverage/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs, caches, temp files
+*.log
+*.tmp
+*.swp
+.cache/
+tmp/
+temp/
+
+# OS / editor metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
